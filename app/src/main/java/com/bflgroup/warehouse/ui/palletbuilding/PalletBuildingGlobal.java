@@ -15,6 +15,7 @@ public class PalletBuildingGlobal {
     private static String pGroupname;
     private static String pPreparedby;
     private static String pDate;
+    private static String pBuildDate;
     private static String pTime;
     private static String pLpmDt;
     private static String pOraPono;
@@ -49,6 +50,14 @@ public class PalletBuildingGlobal {
 
     public static void setTotCnt(int totCnt) {
         PalletBuildingGlobal.totCnt = totCnt;
+    }
+
+    public static String getpBuildDate() {
+        return pBuildDate;
+    }
+
+    public static void setpBuildDate(String pBuildDate) {
+        PalletBuildingGlobal.pBuildDate = pBuildDate;
     }
 
     public static String getpPalletno() {

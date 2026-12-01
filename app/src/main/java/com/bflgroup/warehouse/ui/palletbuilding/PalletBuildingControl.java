@@ -481,7 +481,7 @@ public class PalletBuildingControl {
         String sn = "";
         try {
             rs = dbConnection.getResultSet("select sn,PalletNo,Remarks,BoxCnt=isnull((select count(distinct InvNo) from BFLDATA.dbo.USAPalletsDet where Sn=a.Sn),0),preparedby=(select UserName from " +
-                    "BFLDATA.dbo.PdaUsers where UserId=a.UserId),dt=convert(varchar,getdate(),103),tm=convert(varchar,getdate(),8) from bfldata.dbo.USAPallets a where palletno='" + palletno + "'", objGlobal.getConnection());
+                    "BFLDATA.dbo.PdaUsers where UserId=a.UserId),dt=convert(varchar,getdate(),103),tm=convert(varchar,getdate(),8),builddate=convert(varchar,trndate,103) from bfldata.dbo.USAPallets a where palletno='" + palletno + "'", objGlobal.getConnection());
             if (rs.next()) {
                 sn = rs.getString("sn");
                 objPalletBuildingGlobal.setpPalletno(rs.getString("PalletNo"));
@@ -490,6 +490,7 @@ public class PalletBuildingControl {
                 objPalletBuildingGlobal.setpPreparedby(rs.getString("preparedby"));
                 objPalletBuildingGlobal.setpDate(rs.getString("dt"));
                 objPalletBuildingGlobal.setpTime(rs.getString("tm"));
+                objPalletBuildingGlobal.setpBuildDate(rs.getString("builddate"));
             }
             rs = dbConnection.getResultSet("select groupnm=isnull((select Description from HODATA.dbo.ItemGroup where GroupCode=a.GroupCode),''),typename=isnull((select typename from " +
                     "BFLDATA.dbo.PalletType where PalletType=a.pallettype),''),strLPMDt=CONVERT(VARCHAR(10), a.LPMDt, 103),orapono=isnull(orapono,'') from USA.dbo.UPCBoxHead a where BoxNo in(select top 1 InvNo from BFLDATA.dbo.USAPalletsDet where Sn=" + sn + ")", objGlobal.getConnection());

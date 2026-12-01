@@ -18,6 +18,16 @@ public class InOutJafzaGlobal {
     private static String ptrfdate;
     private static String ptoteid;
     private static String premarks;
+
+    public static String getPstatus() {
+        return pstatus;
+    }
+
+    public static void setPstatus(String pstatus) {
+        InOutJafzaGlobal.pstatus = pstatus;
+    }
+
+    private static String pstatus;
     private static String ppreparedby;
 
     private static String reprintTrfno;
