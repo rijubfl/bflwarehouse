@@ -349,7 +349,7 @@ public class PalletBuildingFragment extends Fragment {
         myDialog.show();
     }
 
-    /*private boolean reprintPallert() {
+    private boolean reprintPallert() {
         String scan = et_buildpallet_popup_reprint_palletno.getText().toString().toUpperCase();
         if (scan.isEmpty()) {
             okMessage("Pallet", "Please Enter Pallet number");
@@ -363,31 +363,6 @@ public class PalletBuildingFragment extends Fragment {
             return false;
         }
         if (!printSticker(sp_pallet_building_printer.toString())) {
-            okMessage("Transfer", "Printer Error, Pleasse reprint..");
-            return false;
-        }
-        return true;
-    }*/
-
-    private boolean reprintPallert() {
-        String scan = et_buildpallet_popup_reprint_palletno.getText().toString().trim().toUpperCase();
-        if (scan.isEmpty()) {
-            okMessage("Pallet", "Please Enter Pallet number");
-            et_buildpallet_popup_reprint_palletno.requestFocus();
-            vibrate(100);
-            return false;
-        }
-        b_Result = objPalletBuildingControl.forPrint(scan);
-        if (!b_Result) {
-            okMessage("Pallet", objGlobal.getErrorMessage());
-            return false;
-        }
-        Object selected = sp_pallet_building_printer.getSelectedItem();
-        if (selected == null) {
-            okMessage("Pallet", "Please select a printer");
-            return false;
-        }
-        if (!printSticker(selected.toString().trim())) {
             okMessage("Transfer", "Printer Error, Pleasse reprint..");
             return false;
         }
@@ -617,7 +592,7 @@ public class PalletBuildingFragment extends Fragment {
         }
     }
 
-    /*private boolean printSticker(String device) {
+    private boolean printSticker(String device) {
         if (!bluetoothPort.isConnected()) {
             try {
                 btConn(mBluetoothAdapter.getRemoteDevice(device));
@@ -628,25 +603,6 @@ public class PalletBuildingFragment extends Fragment {
         }
         printBarCode();
         return true;
-    }*/
-
-    private boolean printSticker(String device) {
-        if (device == null || !BluetoothAdapter.checkBluetoothAddress(device)) {
-            okMessage("Error 2", "Invalid printer address: " + device);
-            return false;
-        }
-        if (!bluetoothPort.isConnected()) {
-            try {
-                // Connects in the background; onPostExecute() calls printBarCode() once connected
-                btConn(mBluetoothAdapter.getRemoteDevice(device));
-            } catch (Exception e) {
-                okMessage("Error 2", e.toString());
-                return false;
-            }
-            return true;
-        }
-        // Already connected, so print right away
-        return printBarCode();
     }
 
     private boolean printBarCode() {
@@ -658,8 +614,7 @@ public class PalletBuildingFragment extends Fragment {
             } else {
                 printData = objSample_Print.getUsaPalletPrint(objPalletBuildingGlobal.getpPalletno(), objPalletBuildingGlobal.getpBoxcnt(), objPalletBuildingGlobal.getpRemarks(),
                         objPalletBuildingGlobal.getpPallettype(), objPalletBuildingGlobal.getpTypename(), objPalletBuildingGlobal.getpGroupname(), objPalletBuildingGlobal.getpPreparedby(),
-                        objPalletBuildingGlobal.getpDate(), objPalletBuildingGlobal.getpTime(), sp_pallet_building_print_copies.getSelectedItem().toString(),
-                        objPalletBuildingGlobal.getpLpmDt(),objPalletBuildingGlobal.getpBuildDate());
+                        objPalletBuildingGlobal.getpDate(), objPalletBuildingGlobal.getpTime(), sp_pallet_building_print_copies.getSelectedItem().toString(), objPalletBuildingGlobal.getpLpmDt());
             }
             return objSample_Print.PrintBarcodeByte(printData);
         } catch (Exception e) {

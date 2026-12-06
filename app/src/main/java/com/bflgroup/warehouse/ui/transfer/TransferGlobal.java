@@ -17,7 +17,6 @@ public class TransferGlobal {
     private static String ptrfdate;
     private static String ptoteid;
     private static String premarks;
-    private static String pstatus;
     private static String ppreparedby;
     private static String reprintTrfno;
     private static String reprintShop;
@@ -74,14 +73,6 @@ public class TransferGlobal {
 
     public static void setRobooDcBuild(String robooDcBuild) {
         TransferGlobal.robooDcBuild = robooDcBuild;
-    }
-
-    public static String getPstatus() {
-        return pstatus;
-    }
-
-    public static void setPstatus(String pstatus) {
-        TransferGlobal.pstatus = pstatus;
     }
 
     public static String getPtrfno() {

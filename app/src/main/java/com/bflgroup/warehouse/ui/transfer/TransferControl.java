@@ -257,8 +257,7 @@ public class TransferControl {
                 }
             }
             rs = dbConnection.getResultSet("select TrfNo,Cartonno,Shipno,TrfDate=convert(varchar,TrfDate,103),StoreIssue,Narration,PreparedBy,qty=(select FORMAT(SUM(Quantity),'#####') " +
-                    "from " + dataname + ".dbo.TransferDetail where TrfNo=a.trfno),pairing=ISNULL((SELECT TOP 1 'Y' FROM " + dataname + ".dbo.rfpair p WHERE p.trfno = a.TrfNo), 'N') " +
-                    "from " + dataname + ".dbo.transferheader a where (trfno='" + trfno + "' or StoreIssue='" + trfno + "' )", conRob);
+                    "from " + dataname + ".dbo.TransferDetail where TrfNo=a.trfno) from " + dataname + ".dbo.transferheader a where (trfno='" + trfno + "' or StoreIssue='" + trfno + "' )", conRob);
             if (rs.next()) {
                 objTransferGlobal.setPtrfno(rs.getString("TrfNo"));
                 objTransferGlobal.setPboxno(rs.getString("Cartonno"));
@@ -269,11 +268,6 @@ public class TransferControl {
                 objTransferGlobal.setPtoteid(rs.getString("StoreIssue"));
                 objTransferGlobal.setPremarks(rs.getString("Narration"));
                 objTransferGlobal.setPpreparedby(rs.getString("PreparedBy"));
-                if(rs.getString("pairing").equals("Y")) {
-                    objTransferGlobal.setPstatus("");
-                } else {
-                    objTransferGlobal.setPstatus("Tagging / Pairing Pending");
-                }
 
                 StringBuilder trfItemList = new StringBuilder();
 

@@ -44,79 +44,7 @@ public class BarcodePrinting {
         }
     }
 
-    public byte[] getTransferPrint(String shop, String trfno, String boxno, String qty, String deldate,String trfdate, String toteid, String remarks, String preparedby,
-                                   String copy, String season, String status) {
-        if (season != null && !season.isEmpty())
-            shop = shop + " - " + season;
-        if (remarks == null || remarks.isEmpty())
-            remarks = "-";
-        if (status == null)
-            status = "";
-        StringBuilder sb = new StringBuilder();
-        // ---- Printer setup ----
-        sb.append("\u0002n\r\n");
-        sb.append("\u0002M1000\r\n");
-        sb.append("\u0002KcLW0400;\r\n");
-        sb.append("\u0002O0220\r\n");
-        sb.append("\u0002d\r\n");
-        sb.append("\u0002L\r\n");
-        sb.append("D11\r\n");
-        sb.append("ySPM\r\n");
-        sb.append("A2\r\n");
-        // ---- Frame + header band (0.50" tall) ----
-        sb.append("1X1100000100005B390385004004\r\n");   // outer border box
-        sb.append("1X1100003450005L390050\r\n");         // black header band
-        sb.append("A1\r\n");                             // XOR mode -> white text on black
-        sb.append("1911A2403520050" + mainHead + "\r\n");
-        sb.append("A2\r\n");                             // back to normal
-        // ---- Fields ----
-        addRow(sb, 323, "SHOP",       shop,                     true);
-        addRow(sb, 293, "TOTE / BOX", toteid,                   true);
-        addRow(sb, 263, "TRF. NO.",   trfno,                    true);
-        addRow(sb, 233, "QTY / USER", qty + " / " + preparedby, true);
-        addRow(sb, 203, "DATE",       trfdate,                  true);
-        addRow(sb, 173, "REMARKS",    remarks,                  false);
-        // ---- QR + status section ----
-        sb.append("1X1100001600005L390003\r\n");                  // thick divider
-        sb.append("1W1D8800000420030" + "2MA," + trfno + "\r\n"); // QR code (transfer no.)
-        sb.append("1X1100000250130L001120\r\n");                  // thin vertical divider
-        sb.append("1911A1401170150" + trfno + "\r\n");            // transfer number
-        String[] st = splitStatus(status, 18);                     // status on up to 2 lines
-        sb.append("1911A1800800150" + st[0] + "\r\n");
-        sb.append("1911A1800480150" + st[1] + "\r\n");
-        // ---- Print ----
-        sb.append("Q000" + copy + "\r\n");
-        sb.append("E\r\n");
-        byte[] printData = new byte[]{0};
-        printData = addToDataVault(printData, sb.toString().getBytes());
-        return printData;
-    }
-
-    // One field row: small label, colon, larger value, optional line underneath
-    private void addRow(StringBuilder sb, int row, String label, String value, boolean lineBelow) {
-        String r = String.format("%04d", row);
-        sb.append("1911A10" + r + "0020" + label + "\r\n");
-        sb.append("1911A10" + r + "0115:\r\n");
-        sb.append("1911A14" + r + "0130" + value + "\r\n");
-        if (lineBelow)
-            sb.append("1X11000" + String.format("%04d", row - 8) + "0015L370001\r\n");
-    }
-
-    // Splits status text into 2 lines at a space, max ~maxLen characters per line
-    private String[] splitStatus(String text, int maxLen) {
-        text = text.trim();
-        if (text.length() <= maxLen)
-            return new String[]{text, ""};
-        int cut = text.lastIndexOf(' ', maxLen);
-        if (cut <= 0) cut = maxLen;
-        String line1 = text.substring(0, cut).trim();
-        String line2 = text.substring(cut).trim();
-        if (line2.length() > maxLen)
-            line2 = line2.substring(0, maxLen);
-        return new String[]{line1, line2};
-    }
-
-    public byte[] getTransferPrint_Old(String shop,String trfno,String boxno, String qty,String deldate, String trfdate,String toteid,String remarks,String preparedby, String copy, String season) {
+    public byte[] getTransferPrint(String shop,String trfno,String boxno, String qty,String deldate, String trfdate,String toteid,String remarks,String preparedby, String copy, String season) {
        if (season != "")
            shop = shop + " - "+season;
         String str01="\u0002n\r\n";
@@ -222,84 +150,7 @@ public class BarcodePrinting {
         return printData;
     }
 
-    public byte[] getUsaPalletPrint(String palletno, String boxcnt, String remarks, String pallettype,String typename, String groupname, String preparedby,
-                                    String trndate, String trntime, String copy, String lpmDt, String builddate) {
-        if (remarks == null || remarks.trim().isEmpty())
-            remarks = "-";
-        StringBuilder sb = new StringBuilder();
-
-        // ---- Printer setup ----
-        sb.append("\u0002n\r\n");
-        sb.append("\u0002M0986\r\n");
-        sb.append("\u0002KcLW0384;\r\n");
-        sb.append("\u0002V0\r\n");
-        sb.append("\u0002SG\r\n");
-        sb.append("\u0002d\r\n");
-        sb.append("\u0002L\r\n");
-        sb.append("D11\r\n");
-        sb.append("PG\r\n");
-        sb.append("pG\r\n");
-        sb.append("SG\r\n");
-        sb.append("ySPM\r\n");
-        sb.append("A2\r\n");
-
-        // ---- Frame + header band ----
-        sb.append("1X1100000050005B374370003003\r\n");      // outer border box
-        sb.append("1X1100003250005L374050\r\n");            // black header band
-        sb.append("A1\r\n");                                // XOR -> white text on black
-        sb.append("1911A2403320033BRANDS FOR LESS\r\n");    // 24pt, centered
-        sb.append("A2\r\n");
-
-        // ---- Details (label 10pt / value 14pt) ----
-        addPalletRow(sb, 286, "BUILD DATE",  builddate);
-        addPalletRow(sb, 262, "PALLET TYPE", typename);
-        addPalletRow(sb, 238, "REMARKS",     remarks);
-        addPalletRow(sb, 214, "PREPARED BY", preparedby);
-        addPalletRow(sb, 190, "LPM DATE",    lpmDt);
-        sb.append("1X1100001680005L374003\r\n");            // divider
-
-        // ---- QR (left) ----
-        sb.append("1W1D8800000720022" + "2MA," + clean(palletno, 40) + "\r\n");
-        sb.append("1911A1000550020SCAN PALLET\r\n");
-        sb.append("1X1100000450150L002121\r\n");            // vertical divider
-
-        // ---- Pallet no / Box count (right) ----
-        sb.append("1911A1001450165PALLET NO\r\n");
-        sb.append("1911A2201120165" + clean(palletno, 12) + "\r\n");
-        sb.append("1911A2201120166" + clean(palletno, 12) + "\r\n");   // overprint = extra bold
-        sb.append("1X1100001020160L210002\r\n");
-        sb.append("1911A1000820165BOX COUNT\r\n");
-        sb.append("1911A1800500165" + clean(boxcnt, 8) + "\r\n");
-
-        // ---- Footer ----
-        sb.append("1X1100000400005L374003\r\n");
-        sb.append("1911A1400140020" + clean(trndate, 12) + "   " + clean(trntime, 10) + "\r\n");
-        sb.append("1911A1400130330***\r\n");
-
-        // ---- Print ----
-        int copies = 1;
-        try { copies = Math.max(1, Integer.parseInt(copy.trim())); } catch (Exception ignored) { }
-        sb.append(String.format("Q%04d\r\n", copies));
-        sb.append("E\r\n");
-
-        return sb.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-    }
-
-    // One detail row: 10pt label + 14pt value
-    private void addPalletRow(StringBuilder sb, int row, String label, String value) {
-        String r = String.format("%04d", row);
-        sb.append("1911A10" + String.format("%04d", row + 1) + "0020" + label + "\r\n");
-        sb.append("1911A14" + r + "0135" + clean(value, 20) + "\r\n");
-    }
-
-    /** Null-safe, removes line breaks and limits length so text can't run off the label. */
-    private static String clean(String s, int max) {
-        if (s == null) return "";
-        s = s.replace("\r", " ").replace("\n", " ").trim();
-        return s.length() > max ? s.substring(0, max) : s;
-    }
-
-    public byte[] getUsaPalletPrint_old(String palletno,String boxcnt,String remarks,String pallettype, String typename,String groupname,String preparedby,String trndate,String trntime, String copy, String lpmDt) {
+    public byte[] getUsaPalletPrint(String palletno,String boxcnt,String remarks,String pallettype, String typename,String groupname,String preparedby,String trndate,String trntime, String copy, String lpmDt) {
         String str01 = "\u0002n\r\n";
         String str02 = "\u0002M0986\r\n";
         String str03 = "\u0002KcLW0384;\r\n";
@@ -357,7 +208,6 @@ public class BarcodePrinting {
         printData = addToDataVault(printData, str25.getBytes());
         return printData;
     }
-
 
     public byte[] getRoutePalletPrint(String palletno, String inCharge, String Routeid, String entryDate, String count, String delDate, String sn, String copy, String shopName) {
         String str01 = "\u0002n\r\n";

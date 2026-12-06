@@ -985,9 +985,9 @@ public class ChuteCheckInCheckOutJafzaFragment extends Fragment {
                 printData = objSample_Print.getLabelWasNowHoneyWellTestPrint();
             } else {
                 printData = objSample_Print.getTransferPrint(
-                        objInOutJafzaGlobal.getPshopname(), objInOutJafzaGlobal.getPtrfno(), objInOutJafzaGlobal.getPboxno(),objInOutJafzaGlobal.getPqty(),
-                        objInOutJafzaGlobal.getPdeldate(), objInOutJafzaGlobal.getPtrfdate(),objInOutJafzaGlobal.getPtoteid(), objInOutJafzaGlobal.getPremarks(),
-                        objInOutJafzaGlobal.getPpreparedby(),"2","",objInOutJafzaGlobal.getPstatus());
+                        objInOutJafzaGlobal.getPshopname(), objInOutJafzaGlobal.getPtrfno(), objInOutJafzaGlobal.getPboxno(),
+                        objInOutJafzaGlobal.getPqty(), objInOutJafzaGlobal.getPdeldate(), objInOutJafzaGlobal.getPtrfdate(),
+                        objInOutJafzaGlobal.getPtoteid(), objInOutJafzaGlobal.getPremarks(), objInOutJafzaGlobal.getPpreparedby(),"2","");
             }
             return objSample_Print.PrintBarcodeByte(printData);
         } catch (Exception e) {

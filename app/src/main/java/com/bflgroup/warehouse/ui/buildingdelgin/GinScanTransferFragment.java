@@ -458,17 +458,11 @@ public class GinScanTransferFragment extends Fragment {
                 }
                 else{
                     if (palletcount == Integer.parseInt(GinScanTransferShared.loadPalletCount())) {
-                        String selectedRouteId = objGlobal.getCountryCode().equals("KSA")
-                                ? tv_gin_route_id.getText().toString()
-                                : sp_gin_route_id.getSelectedItem().toString();
-                        if (!objGinScanTransferControl.validateShipNo(
-                                et_Ship_no.getText().toString(), selectedRouteId)) {
-                            et_Ship_no.setError(objGlobal.getErrorMessage());
+                        if (!objGinScanTransferControl.validateShipNumber(et_Ship_no.getText().toString())) {
+                            okMessage("Alert", objGlobal.getErrorMessage(), getContext());
                             et_Ship_no.requestFocus();
-                            okMessage("GIN", objGlobal.getErrorMessage(), getContext());
                             return;
                         }
-                        et_Ship_no.setError(null);
                         AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
                         alert.setMessage("Are you sure you want to Build GIN?")
                                 .setTitle("Confirmation")

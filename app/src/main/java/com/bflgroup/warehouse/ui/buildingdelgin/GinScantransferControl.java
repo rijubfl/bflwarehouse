@@ -455,72 +455,62 @@ public class GinScantransferControl {
 
     }
 
-    public boolean validateShipNo(String shipNo, String routeId) {
-        if (shipNo != null && !shipNo.trim().isEmpty()) return true;
-        if (!checkConnection()) return false;
-
-        String query = "select top 1 DataName from BFLDATA.dbo.DataSettings " +
-                "where RouteId=? and DataName in " +
-                "(select DataName from BFLDATA.dbo.DataSettings where fccode <> 'AED')";
-        try (java.sql.PreparedStatement statement = objGlobal.getConnection().prepareStatement(query)) {
-            statement.setInt(1, Integer.parseInt(routeId));
-            try (ResultSet result = statement.executeQuery()) {
-                if (result.next()) {
-                    objGlobal.setErrorMessage("Please enter Ship No for this export route.");
+    private boolean updateTransferShipNumbers(String shipNo) {
+        String query = "SELECT DISTINCT route.TrfNo, settings.DataName "
+                + "FROM bfldata..tmpGinRoute route "
+                + "LEFT JOIN bfldata..datasettings settings ON route.ShopName = settings.ShopName "
+                + "WHERE route.DeviceName = '" + objGlobal.getDeviceName().replace("'", "''") + "'";
+        try (ResultSet transfers = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (transfers == null) {
+                return false;
+            }
+            while (transfers.next()) {
+                String dataName = transfers.getString("DataName");
+                String trfNo = transfers.getString("TrfNo");
+                if (dataName == null || dataName.trim().isEmpty() || trfNo == null) {
+                    objGlobal.setErrorMessage("Unable to find transfer database for transfer " + trfNo);
+                    return false;
+                }
+                String update = "UPDATE [" + dataName.replace("]", "]]")
+                        + "].dbo.transferheader SET Shipno = '" + shipNo.replace("'", "''")
+                        + "' WHERE trfno = '" + trfNo.replace("'", "''") + "'";
+                if (!dbConnection.insertUpdate(update, objGlobal.getConnection())) {
                     return false;
                 }
             }
             return true;
-        } catch (Exception exception) {
-            objGlobal.setErrorMessage("Unable to validate Ship No: " + exception.getMessage());
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to update transfer Ship Number: " + e.toString());
             return false;
         }
     }
 
-    private void updateGinTransferShipNo(String shipNo) throws SQLException {
-        if (shipNo.isEmpty()) return;
-
-        ArrayList<String> databases = new ArrayList<>();
-        String destinationsQuery = "select distinct ltrim(rtrim(d.DataName)) as DataName " +
-                "from BFLDATA.dbo.tmpGinRoute g " +
-                "join BFLDATA.dbo.DataSettings d on d.ShopName=g.ShopName " +
-                "where g.DeviceName=?";
-        try (java.sql.PreparedStatement statement = objGlobal.getConnection().prepareStatement(destinationsQuery)) {
-            statement.setString(1, objGlobal.getDeviceName());
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    String database = result.getString("DataName");
-                    if (database == null || database.isEmpty()) {
-                        throw new SQLException("DataName is missing for a current GIN destination.");
-                    }
-                    databases.add(database);
-                }
-            }
+    public boolean validateShipNumber(String shipNo) {
+        if (shipNo != null && !shipNo.trim().isEmpty()) {
+            return true;
         }
-
-        for (String database : databases) {
-            String query = "update h set ShipNo=? from [" + database.replace("]", "]]") +
-                    "].dbo.TransferHeader h where exists " +
-                    "(select 1 from BFLDATA.dbo.tmpGinRoute g " +
-                    "join BFLDATA.dbo.DataSettings d on d.ShopName=g.ShopName " +
-                    "where g.DeviceName=? and ltrim(rtrim(d.DataName))=? " +
-                    "and g.TrfNo=h.TrfNo and d.CostCodeTo=h.CostCodeTo " +
-                    "and d.LocCodeTo=h.LocCodeTo)";
-            try (java.sql.PreparedStatement statement = objGlobal.getConnection().prepareStatement(query)) {
-                statement.setString(1, shipNo);
-                statement.setString(2, objGlobal.getDeviceName());
-                statement.setString(3, database);
-                statement.executeUpdate();
-            } catch (SQLException exception) {
-                throw new SQLException("Unable to update " + database +
-                        ".dbo.TransferHeader ShipNo: " + exception.getMessage(), exception);
+        if (!checkConnection()) {
+            return false;
+        }
+        String query = "SELECT TOP 1 * FROM bfldata..datasettings WHERE shopname IN ("
+                + "SELECT ShopName FROM bfldata..tmpGinRoute WHERE DeviceName = '"
+                + objGlobal.getDeviceName().replace("'", "''") + "') AND FCCode <> 'AED'";
+        try (ResultSet exportShops = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (exportShops == null) {
+                return false;
             }
+            if (exportShops.next()) {
+                objGlobal.setErrorMessage("Please enter Ship Number for export countries");
+                return false;
+            }
+            return true;
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to check export country: " + e.toString());
+            return false;
         }
     }
 
     public boolean InsertPalletDetails(String DelDate, String remark, String Driver, String Carno, String Shipno, String Routeid) throws SQLException, ParseException {
-        Shipno = Shipno == null ? "" : Shipno.trim();
-        if (!validateShipNo(Shipno, Routeid)) return false;
         try {
 
             String pallet = "";
@@ -633,7 +623,7 @@ public class GinScantransferControl {
 //        }
 
 
-            String query2 = "Insert Into bfldata.dbo.PltIssueHead values(" + getGinno + ", '" + DelDate + "', '" + objGlobal.getServerDate() + "', '" + objGlobal.getServerTime() + "', 'ANDR - " + Routeid + "', '" + Driver + "','" + Carno + "','" + remark + "'," + objGlobal.getUserId() + ", '" + Shipno.replace("'", "''") + "', '','" + objGlobal.getWarehouse() + "')";
+            String query2 = "Insert Into bfldata.dbo.PltIssueHead values(" + getGinno + ", '" + DelDate + "', '" + objGlobal.getServerDate() + "', '" + objGlobal.getServerTime() + "', 'ANDR - " + Routeid + "', '" + Driver + "','" + Carno + "','" + remark + "'," + objGlobal.getUserId() + ", '" + Shipno + "', '','" + objGlobal.getWarehouse() + "')";
             Log.e("Insert PltIssueHead", query2);
             if (!dbConnection.insertUpdate(query2, objGlobal.getConnection())) {
                 Log.e("Error Query", query2);
@@ -644,19 +634,19 @@ public class GinScantransferControl {
             }
 
 
-            updateGinTransferShipNo(Shipno);
-        } catch (Exception e) {
-            Log.e("GIN_ROUTE", "Unable to save GIN", e);
-            objGlobal.setErrorMessage("Unable to save GIN: " + e.getMessage());
-            try {
-                if (!objGlobal.getConnection().getAutoCommit()) {
+            if (Shipno != null && !Shipno.trim().isEmpty()) {
+                if (!updateTransferShipNumbers(Shipno)) {
                     objGlobal.getConnection().rollback();
                     objGlobal.getConnection().setAutoCommit(true);
+                    return false;
                 }
-            } catch (SQLException rollbackException) {
-                objGlobal.setErrorMessage(objGlobal.getErrorMessage() +
-                        "; rollback failed: " + rollbackException.getMessage());
             }
+
+        } catch (Exception e) {
+            Log.e("Error message", e.toString());
+            objGlobal.setErrorMessage(e.toString());
+            objGlobal.getConnection().rollback();
+            objGlobal.getConnection().setAutoCommit(true);
             return false;
         }
 

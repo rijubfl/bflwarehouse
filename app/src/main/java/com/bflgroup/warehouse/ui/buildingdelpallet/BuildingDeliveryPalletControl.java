@@ -71,13 +71,12 @@ public class BuildingDeliveryPalletControl {
 
     public List<ShopInfo> loadShopsFromTransfers(String trfNo) {
         List<ShopInfo> shopNames = new ArrayList<>();
-        try {
+        try (Connection conRob = dbConnection.tmpConnectDb(objGlobal.getRoboServerIP(), "BFLDATA")) {
+            if (conRob == null) {
+                objGlobal.setErrorMessage("Connection error");
+                return null;
+            }
             if (objGlobal.getCountryCode().equals("UAE")) {
-                Connection conRob = dbConnection.tmpConnectDb(objGlobal.getRoboServerIP(), "BFLDATA");
-                if (conRob == null) {
-                    objGlobal.setErrorMessage("Connection error");
-                    return null;
-                }
                 rs = dbConnection.getResultSet("select ShopName,Dataname from bfldata.dbo.TransferNoReturn where trfno = '" + trfNo + "'", objGlobal.getConnection());
                 while (rs.next()) {
                     String shopName = rs.getString("ShopName");
@@ -101,6 +100,25 @@ public class BuildingDeliveryPalletControl {
                             rs.getString("ShopName"),
                             rs.getString("Dataname")
                     ));
+                }
+            }
+            for (int i = 0; i < shopNames.size(); i++) {
+                ShopInfo shop = shopNames.get(i);
+                String shopName = shop.getShopName();
+                if (shopName != null && shopName.contains("-")) {
+                    try (ResultSet subShopResult = dbConnection.getResultSet(
+                            "SELECT mainshop FROM BFLDATA..ShopinShop WHERE SubShop = '"
+                                    + shopName.replace("'", "''") + "'", conRob)) {
+                        if (subShopResult == null) {
+                            return null;
+                        }
+                        if (subShopResult.next()) {
+                            String mainShop = subShopResult.getString("mainshop");
+                            if (mainShop != null && !mainShop.trim().isEmpty()) {
+                                shopNames.set(i, new ShopInfo(mainShop, shop.getDataName()));
+                            }
+                        }
+                    }
                 }
             }
             return shopNames;

@@ -404,15 +404,14 @@ public class ChuteCheckInCheckOutJafzaControl {
             if (rs.next()) {
                 dataname = rs.getString("dataname");
             }
-            if (dataname.equals("")) {
+            if(dataname.equals("")) {
                 rs = dbConnection.getResultSet("select * from BFLDATA.dbo.DataSettings where ShopName in(select MainShop from BFLDATA.dbo.ShopinShop where SubShop='" + shopName + "')", conRob);
                 if (rs.next()) {
                     dataname = rs.getString("dataname");
                 }
             }
             rs = dbConnection.getResultSet("select TrfNo,Cartonno,Shipno,TrfDate=convert(varchar,TrfDate,103),StoreIssue,Narration,PreparedBy,qty=(select FORMAT(SUM(Quantity),'#####') " +
-                    "from " + dataname + ".dbo.TransferDetail where TrfNo=a.trfno),pairing=ISNULL((SELECT TOP 1 'Y' FROM " + dataname + ".dbo.rfpair p WHERE p.trfno = a.TrfNo), 'N') " +
-                    "from " + dataname + ".dbo.transferheader a where (trfno='" + trfno + "' or StoreIssue='" + trfno + "')", conRob);
+                    "from " + dataname + ".dbo.TransferDetail where TrfNo=a.trfno) from " + dataname + ".dbo.transferheader a where (trfno='" + trfno + "' or StoreIssue='" + trfno + "')", conRob);
             if (rs.next()) {
                 objInOutJafzaGlobal.setPtrfno(rs.getString("TrfNo"));
                 objInOutJafzaGlobal.setPboxno(rs.getString("Cartonno"));
@@ -423,11 +422,6 @@ public class ChuteCheckInCheckOutJafzaControl {
                 objInOutJafzaGlobal.setPtoteid(rs.getString("StoreIssue"));
                 objInOutJafzaGlobal.setPremarks(rs.getString("Narration"));
                 objInOutJafzaGlobal.setPpreparedby(rs.getString("PreparedBy"));
-                if(rs.getString("pairing").equals("Y")) {
-                    objInOutJafzaGlobal.setPstatus("");
-                } else {
-                    objInOutJafzaGlobal.setPstatus("Tagging / Pairing Pending");
-                }
             } else {
                 objGlobal.setErrorMessage("ChuteCheckoutJafzaControl : Invalid transfer number or toteid (" + trfno + ")");
                 return false;
