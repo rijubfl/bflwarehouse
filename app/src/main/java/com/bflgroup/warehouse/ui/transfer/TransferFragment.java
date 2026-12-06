@@ -1191,9 +1191,9 @@ public class TransferFragment extends Fragment {
                 printData = objSample_Print.getLabelWasNowHoneyWellTestPrint();
             } else {
                 printData = objSample_Print.getTransferPrint(
-                        objTransferGlobal.getPshopname(), objTransferGlobal.getPtrfno(), objTransferGlobal.getPboxno(), objTransferGlobal.getPqty(),
-                        objTransferGlobal.getPdeldate(), objTransferGlobal.getPtrfdate(), objTransferGlobal.getPtoteid(), objTransferGlobal.getPremarks(),
-                        objTransferGlobal.getPpreparedby(), sp_transfer_print_copies.getSelectedItem().toString(),objTransferGlobal.getpSeason());
+                        objTransferGlobal.getPshopname(), objTransferGlobal.getPtrfno(), objTransferGlobal.getPboxno(), objTransferGlobal.getPqty(),objTransferGlobal.getPdeldate(),
+                        objTransferGlobal.getPtrfdate(), objTransferGlobal.getPtoteid(), objTransferGlobal.getPremarks(), objTransferGlobal.getPpreparedby(),
+                        sp_transfer_print_copies.getSelectedItem().toString(),objTransferGlobal.getpSeason(),objTransferGlobal.getPstatus());
             }
             return objSample_Print.PrintBarcodeByte(printData);
         } catch (Exception e) {
