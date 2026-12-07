@@ -267,8 +267,8 @@ public class PalletBuildingControl {
                     "a.deviceid='" + objGlobal.getDeviceName() + "' and a.itemcode= b.ItemCode and isnull(a.groupcode,'')=''", objGlobal.getConnection())) {
                 return false;
             }
-            if (!dbConnection.insertUpdate("update tmpPltBldItems set department=b.department from tmpPltBldItems a,usa.dbo.USAPriority b where " +
-                    "a.groupcode=b.groupCode and a.deviceid='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection())) {
+            if (!dbConnection.insertUpdate("update tmpPltBldItems set department=b.department from tmpPltBldItems a,DATAREPORTING.dbo.vUPC_SUBCLASS b where " +
+                    "a.itemcode=b.itemcode and a.deviceid='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection())) {
                 return false;
             }
             if (!dbConnection.insertUpdate("update tmpPltBldItems set division=b.Division from tmpPltBldItems a,DeptStock b where a.department=b.department " +

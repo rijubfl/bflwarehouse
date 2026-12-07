@@ -111,9 +111,9 @@ public class ItemSegregationControl {
             String division = "";
             if (rs.getString("groupcode") != null&& !rs.getString("groupcode").equals(""))
             {
-                ResultSet rs1 = dbConnection.getResultSet("select divisionY from usa.dbo.usapriority where groupcode = '"+rs.getString("groupcode")+"'", objGlobal.getConnection());
+                ResultSet rs1 = dbConnection.getResultSet("select division from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode= '"+rs.getString("itemcode")+"'", objGlobal.getConnection());
                 if (rs1.next())
-                    division = rs1.getString("divisionY");
+                    division = rs1.getString("division");
             }
 
             ItemBoxDetails itemBoxDetails = new ItemBoxDetails(rs.getString("itemcode"),rs.getString("boxno"),rs.getString("caption"),division);

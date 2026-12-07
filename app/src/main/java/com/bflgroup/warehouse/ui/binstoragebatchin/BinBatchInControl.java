@@ -201,31 +201,6 @@ public class BinBatchInControl {
         }
     }
 
-    public boolean validateZoneDivision(String location,String boxno) {
-        if (!checkConnection()) {
-            return false;
-        }
-        try {
-            String division = "";
-            rs = dbConnection.getResultSet("select * from DivisionAllocateZone where Division in(select distinct Division from bfldata.dbo.DeptStock where Department in(select Department from " +
-                    "usa.dbo.USAPriority where groupCode in(select GroupCode from usa.dbo.UPCBoxHead where BoxNo='" + boxno + "')))", objGlobal.getConnection());
-            if (rs.next()) {
-                objGlobal.setErrorMessage("Toteid is found in Location: " + rs.getString("Location").toString());
-                return false;
-            }
-
-            rs = dbConnection.getResultSet("", objGlobal.getConnection());
-            if (rs.next()) {
-                objGlobal.setErrorMessage("Toteid is found in Location: " + rs.getString("Location").toString());
-                return false;
-            }
-        } catch (Exception ex) {
-            objGlobal.setErrorMessage("BinBatchInControl:boxValid:" + ex.toString());
-            return false;
-        }
-        return true;
-    }
-
     public boolean clearTable() {
         if (!checkConnection()) {
             return false;

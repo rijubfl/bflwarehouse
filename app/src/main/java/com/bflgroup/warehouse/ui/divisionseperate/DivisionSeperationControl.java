@@ -108,13 +108,13 @@ public class DivisionSeperationControl {
             }
             if (!save) {
                 if (!dbConnection.insertUpdate("insert into BFLDATA.dbo.tmpDivSepItems select '" + objGlobal.getDeviceName() + "',TrfNo,'" + shopName + "',ItemCode," +
-                        "(select top 1 division from deptstock where Department in(select top 1 Department from usa.dbo.USAPriority where groupcode=a.groupcode)),0,Quantity," +
+                        "(select top 1 division from deptstock where Department in(select top 1 Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode=a.itemcode)),0,Quantity," +
                         "'N' from " + objDivisionSeperationGlobal.getDatabase() + ".dbo.vTransferDetail a where TrfNo='" + trfno + "'", objGlobal.getConnection())) {
                     return false;
                 }
                 if (delAll) {
                     if (!dbConnection.insertUpdate("insert into BFLDATA.dbo.tmpDivSepItems select '" + objGlobal.getDeviceName() + "',TrfNo,'" + shopName + "',ItemCode," +
-                            "(select top 1 division from deptstock where Department in(select top 1 Department from usa.dbo.USAPriority where groupcode=a.groupcode)),Quantity,0," +
+                            "(select top 1 division from deptstock where Department in(select top 1 Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode=a.itemcode)),Quantity,0," +
                             "'N' from " + objDivisionSeperationGlobal.getDatabase() + ".dbo.vTransferDetail a where TrfNo='" + trfno + "'", objGlobal.getConnection())) {
                         return false;
                     }
@@ -161,7 +161,7 @@ public class DivisionSeperationControl {
                 return false;
             }
             if (!dbConnection.insertUpdate("insert into BFLDATA.dbo.tmpDivSepItems select top 1 '" + objGlobal.getDeviceName() + "',TrfNo,'" + shopname + "'," +
-                    "ItemCode,(select divisiony from usa.dbo.USAPriority where groupcode=a.groupcode)," + scanQty + ",0,'Y' from " + objDivisionSeperationGlobal.getDatabase() + ".dbo.vTransferDetail a " +
+                    "ItemCode,(select top 1 Division from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode=a.ItemCode)," + scanQty + ",0,'Y' from " + objDivisionSeperationGlobal.getDatabase() + ".dbo.vTransferDetail a " +
                     "where TrfNo='" + trfno + "' and ItemCode='" + itemcode + "'", objGlobal.getConnection())) {
                 return false;
             }

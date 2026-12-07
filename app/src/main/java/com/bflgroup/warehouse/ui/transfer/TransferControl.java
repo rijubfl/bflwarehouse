@@ -541,7 +541,7 @@ public class TransferControl {
                             groupcode = rs.getString("groupcode");
                             itemtype = rs.getString("itemtype");
                             if (itemtype.isEmpty()) itemtype = "S";
-                            rs = dbConnection.getResultSet("select Grpname,Department,Division,BuildingCategory from usa.dbo.USAPriority where GroupCode='" + groupcode + "'", objGlobal.getConnection());
+                            rs = dbConnection.getResultSet("select Department,Division from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode='" + itemcode + "'", objGlobal.getConnection());
                             if (rs.next()) {
                                 department = rs.getString("department");
                                 division = rs.getString("division");

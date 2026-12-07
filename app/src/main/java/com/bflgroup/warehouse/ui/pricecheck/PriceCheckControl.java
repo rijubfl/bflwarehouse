@@ -107,10 +107,10 @@ public class PriceCheckControl {
                 objPriceCheckScanDetail.setDepartment("");
                 objPriceCheckScanDetail.setDivision("");
 
-                rs = dbConnection.getResultSet("select department,DivisionY from usa..usapriority where groupcode='" + groupcode + "'", objGlobal.getConnection());
+                rs = dbConnection.getResultSet("select top 1 Division,Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode='" + itemcode + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     objPriceCheckScanDetail.setDepartment(rs.getString("department"));
-                    objPriceCheckScanDetail.setDivision(rs.getString("DivisionY"));
+                    objPriceCheckScanDetail.setDivision(rs.getString("Division"));
                 }
                 objPriceCheckScanDetail.setMessage("");
                 if(message.isEmpty()){

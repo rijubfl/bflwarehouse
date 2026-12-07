@@ -165,17 +165,15 @@ public class UsaBoxBuildingControl {
                 objGlobal.setErrorMessage("Invalid itemcode. Please check" + itemcode);
                 return false;
             }
-            String groupCode = "", division = "";
+            String division = "",department="";
             rs = dbConnection.getResultSet("select top 1 itemcode,groupcode from usa.dbo.upcbarcodes where upc='" + itemcode + "' order by trndate desc", objGlobal.getConnection());
             if (rs.next()) {
                 itemcode = rs.getString("itemcode").toString();
-                groupCode = rs.getString("groupcode");
-            } else {
-                itemcode = objControls.seperateBarcode(objControls.replaceString(itemcode));
             }
-            rs = dbConnection.getResultSet("select top 1 divisionY from usa.dbo.usapriority where groupcode = '" + groupCode + "'", objGlobal.getConnection());
+            rs = dbConnection.getResultSet("select top 1 Division,Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode='" + itemcode + "'", objGlobal.getConnection());
             if (rs.next()) {
-                division = rs.getString("divisionY");
+                division = rs.getString("Division");
+                department = rs.getString("Department");
                 rs = dbConnection.getResultSet("select top 1 division from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     if (!rs.getString("Division").equals("LFL") && division.equals("LFL")) {
@@ -206,8 +204,8 @@ public class UsaBoxBuildingControl {
                     }
                 }
             } else {
-                if (!dbConnection.insertUpdate("insert into bfldata.dbo.tmpScanItemsBox(DeviceId,Itemcode,itemname,GroupCode,season,qty,Division,Department,PoNo) " +
-                        "values('" + objGlobal.getDeviceName() + "','" + itemcode + "','','',''," + qty + ",'','','" + pono + "')", objGlobal.getConnection())) {
+                if (!dbConnection.insertUpdate("insert into bfldata.dbo.tmpScanItemsBox(DeviceId,Itemcode,itemname,GroupCode,season,qty,Division,Department,BuildingCategory,PoNo) " +
+                        "values('" + objGlobal.getDeviceName() + "','" + itemcode + "','','',''," + qty + ",'" + division + "','" + department + "','" + division + "','" + pono + "')", objGlobal.getConnection())) {
                     return false;
                 }
                 if (objGlobal.getWorkLocation().equals("UAE")) {
@@ -265,14 +263,6 @@ public class UsaBoxBuildingControl {
                 }
                 if (!dbConnection.insertUpdate("update bfldata.dbo.tmpScanItemsBox set Season=isnull((select top 1 Season from usa.dbo.upcshorts where upc=a.itemcode order by TRndate desc, time1 desc),'') " +
                         "from bfldata.dbo.tmpScanItemsBox a where a.DeviceId='" + objGlobal.getDeviceName() + "' and isnull(a.Season,'')='' and a.itemcode='" + itemcode + "'", objGlobal.getConnection())) {
-                    return false;
-                }
-                if (!dbConnection.insertUpdate("update bfldata.dbo.tmpScanItemsBox set department=b.Department,updatediv=b.updatedept,BuildingCategory=b.BuildingCategory from bfldata.dbo.tmpScanItemsBox a,usa.dbo.USAPriority b where " +
-                        "a.deviceid='" + objGlobal.getDeviceName() + "' and a.Itemcode='" + itemcode + "' and isnull(a.department,'')='' and a.GroupCode=b.groupCode", objGlobal.getConnection())) {
-                    return false;
-                }
-                if (!dbConnection.insertUpdate("update bfldata.dbo.tmpScanItemsBox set Division=b.Division from bfldata.dbo.tmpScanItemsBox a,BFLDATA.dbo.DeptStock b where " +
-                        "a.deviceid='" + objGlobal.getDeviceName() + "' and a.Itemcode='" + itemcode + "' and isnull(a.Division,'')='' and a.department=b.department", objGlobal.getConnection())) {
                     return false;
                 }
             }
