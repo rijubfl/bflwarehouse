@@ -120,7 +120,7 @@ public class GinVerificationFragment extends Fragment {
             public void onClick(View v) {
                 b_Result = objGinVerificationControl.validateGin(et_gin_verification_ginno.getText().toString(), true);
                 if (!b_Result) {
-                    okMessage("bt_bin_batch_in_save", objGlobal.getErrorMessage());
+                    okMessage("Gin Verification", objGlobal.getErrorMessage());
                 } else {
                     AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
                     alert.setMessage("Are You sure to save?")

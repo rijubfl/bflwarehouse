@@ -458,6 +458,11 @@ public class GinScanTransferFragment extends Fragment {
                 }
                 else{
                     if (palletcount == Integer.parseInt(GinScanTransferShared.loadPalletCount())) {
+                        if (!objGinScanTransferControl.validateShipNumber(et_Ship_no.getText().toString())) {
+                            okMessage("Alert", objGlobal.getErrorMessage(), getContext());
+                            et_Ship_no.requestFocus();
+                            return;
+                        }
                         AlertDialog.Builder alert = new AlertDialog.Builder(getContext());
                         alert.setMessage("Are you sure you want to Build GIN?")
                                 .setTitle("Confirmation")

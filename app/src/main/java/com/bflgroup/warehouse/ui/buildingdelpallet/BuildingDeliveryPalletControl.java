@@ -71,13 +71,12 @@ public class BuildingDeliveryPalletControl {
 
     public List<ShopInfo> loadShopsFromTransfers(String trfNo) {
         List<ShopInfo> shopNames = new ArrayList<>();
-        try {
+        try (Connection conRob = dbConnection.tmpConnectDb(objGlobal.getRoboServerIP(), "BFLDATA")) {
+            if (conRob == null) {
+                objGlobal.setErrorMessage("Connection error");
+                return null;
+            }
             if (objGlobal.getCountryCode().equals("UAE")) {
-                Connection conRob = dbConnection.tmpConnectDb(objGlobal.getRoboServerIP(), "BFLDATA");
-                if (conRob == null) {
-                    objGlobal.setErrorMessage("Connection error");
-                    return null;
-                }
                 rs = dbConnection.getResultSet("select ShopName,Dataname from bfldata.dbo.TransferNoReturn where trfno = '" + trfNo + "'", objGlobal.getConnection());
                 while (rs.next()) {
                     String shopName = rs.getString("ShopName");
@@ -101,6 +100,25 @@ public class BuildingDeliveryPalletControl {
                             rs.getString("ShopName"),
                             rs.getString("Dataname")
                     ));
+                }
+            }
+            for (int i = 0; i < shopNames.size(); i++) {
+                ShopInfo shop = shopNames.get(i);
+                String shopName = shop.getShopName();
+                if (shopName != null && shopName.contains("-")) {
+                    try (ResultSet subShopResult = dbConnection.getResultSet(
+                            "SELECT mainshop FROM BFLDATA..ShopinShop WHERE SubShop = '"
+                                    + shopName.replace("'", "''") + "'", conRob)) {
+                        if (subShopResult == null) {
+                            return null;
+                        }
+                        if (subShopResult.next()) {
+                            String mainShop = subShopResult.getString("mainshop");
+                            if (mainShop != null && !mainShop.trim().isEmpty()) {
+                                shopNames.set(i, new ShopInfo(mainShop, shop.getDataName()));
+                            }
+                        }
+                    }
                 }
             }
             return shopNames;
@@ -519,6 +537,59 @@ public class BuildingDeliveryPalletControl {
 
     }
 
+
+    public static class PalletReprintDetails {
+        public final String palletNo;
+        public final String preparedBy;
+        public final String shopName;
+        public final String serialNo;
+        public final String entryDate;
+        public final String deliveryDate;
+        public final String transferCount;
+
+        private PalletReprintDetails(ResultSet result) throws SQLException {
+            palletNo = result.getString("PalletNo");
+            shopName = result.getString("ShopName");
+            serialNo = result.getString("Sn");
+            entryDate = result.getString("BuildDate");
+            deliveryDate = result.getString("DeliveryDate");
+            transferCount = result.getString("TransferCount");
+            String inCharge = result.getString("InCharge");
+            if (inCharge != null && inCharge.startsWith("ANDRPLT - ")) {
+                inCharge = inCharge.substring("ANDRPLT - ".length());
+                int routeSeparator = inCharge.lastIndexOf(" - ");
+                if (routeSeparator >= 0) {
+                    inCharge = inCharge.substring(0, routeSeparator);
+                }
+            }
+            preparedBy = inCharge == null ? "" : inCharge;
+        }
+    }
+
+    public PalletReprintDetails loadPalletForReprint(String palletNo) {
+        if (!checkConnection()) {
+            return null;
+        }
+        String query = "SELECT h.PalletNo, h.ShopName, h.Sn, h.InCharge, "
+                + "ISNULL(CONVERT(varchar(10), h.EntryDate, 103), '') AS BuildDate, "
+                + "ISNULL(CONVERT(varchar(10), h.DelDate, 103), '') AS DeliveryDate, "
+                + "(SELECT COUNT(*) FROM bfldata.dbo.GoodsIssueDet d WHERE d.Sn = h.Sn) AS TransferCount "
+                + "FROM bfldata.dbo.GoodsIssueHead h WHERE h.PalletNo = '"
+                + palletNo.replace("'", "''") + "'";
+        try (ResultSet result = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (result == null) {
+                return null;
+            }
+            if (!result.next()) {
+                objGlobal.setErrorMessage("Pallet number not found: " + palletNo);
+                return null;
+            }
+            return new PalletReprintDetails(result);
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to load pallet for reprint: " + e.toString());
+            return null;
+        }
+    }
 
     public String GeneratePallet(String ShopName) throws SQLException {
         ResultSet rs2;

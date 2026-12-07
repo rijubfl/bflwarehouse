@@ -455,6 +455,61 @@ public class GinScantransferControl {
 
     }
 
+    private boolean updateTransferShipNumbers(String shipNo) {
+        String query = "SELECT DISTINCT route.TrfNo, settings.DataName "
+                + "FROM bfldata..tmpGinRoute route "
+                + "LEFT JOIN bfldata..datasettings settings ON route.ShopName = settings.ShopName "
+                + "WHERE route.DeviceName = '" + objGlobal.getDeviceName().replace("'", "''") + "'";
+        try (ResultSet transfers = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (transfers == null) {
+                return false;
+            }
+            while (transfers.next()) {
+                String dataName = transfers.getString("DataName");
+                String trfNo = transfers.getString("TrfNo");
+                if (dataName == null || dataName.trim().isEmpty() || trfNo == null) {
+                    objGlobal.setErrorMessage("Unable to find transfer database for transfer " + trfNo);
+                    return false;
+                }
+                String update = "UPDATE [" + dataName.replace("]", "]]")
+                        + "].dbo.transferheader SET Shipno = '" + shipNo.replace("'", "''")
+                        + "' WHERE trfno = '" + trfNo.replace("'", "''") + "'";
+                if (!dbConnection.insertUpdate(update, objGlobal.getConnection())) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to update transfer Ship Number: " + e.toString());
+            return false;
+        }
+    }
+
+    public boolean validateShipNumber(String shipNo) {
+        if (shipNo != null && !shipNo.trim().isEmpty()) {
+            return true;
+        }
+        if (!checkConnection()) {
+            return false;
+        }
+        String query = "SELECT TOP 1 * FROM bfldata..datasettings WHERE shopname IN ("
+                + "SELECT ShopName FROM bfldata..tmpGinRoute WHERE DeviceName = '"
+                + objGlobal.getDeviceName().replace("'", "''") + "') AND FCCode <> 'AED'";
+        try (ResultSet exportShops = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (exportShops == null) {
+                return false;
+            }
+            if (exportShops.next()) {
+                objGlobal.setErrorMessage("Please enter Ship Number for export countries");
+                return false;
+            }
+            return true;
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to check export country: " + e.toString());
+            return false;
+        }
+    }
+
     public boolean InsertPalletDetails(String DelDate, String remark, String Driver, String Carno, String Shipno, String Routeid) throws SQLException, ParseException {
         try {
 
@@ -579,8 +634,20 @@ public class GinScantransferControl {
             }
 
 
+            if (Shipno != null && !Shipno.trim().isEmpty()) {
+                if (!updateTransferShipNumbers(Shipno)) {
+                    objGlobal.getConnection().rollback();
+                    objGlobal.getConnection().setAutoCommit(true);
+                    return false;
+                }
+            }
+
         } catch (Exception e) {
             Log.e("Error message", e.toString());
+            objGlobal.setErrorMessage(e.toString());
+            objGlobal.getConnection().rollback();
+            objGlobal.getConnection().setAutoCommit(true);
+            return false;
         }
 
         objGlobal.getConnection().commit();
