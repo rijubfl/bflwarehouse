@@ -30,6 +30,8 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.Spinner;
@@ -96,7 +98,7 @@ public class BuildingDeliveryPalletFragment extends Fragment {
     MyTransferStatusPltAdp objTransferStatusPltAdp = null;
     PltScanTransferShared PltScanTransferShared;
     private BluetoothDevices objBluetoothDevices = new BluetoothDevices();
-    //    private CheckBox ch_transfer_printer;
+    private CheckBox ch_transfer_printer;
     private Spinner sp_transfer_print_copies;
     private Thread btThread;
     private BarcodePrinting objSample_Print;
@@ -115,6 +117,7 @@ public class BuildingDeliveryPalletFragment extends Fragment {
     Dialog myDialog;
     private String get_shop_names;
     private ShopInfo selectedShopName ;
+    private Dialog palletReprintDialog;
 
     public BuildingDeliveryPalletFragment() {
         // Required empty public constructor
@@ -137,7 +140,7 @@ public class BuildingDeliveryPalletFragment extends Fragment {
         bt_div_Clear = (Button) view.findViewById(R.id.bt_status_clear);
         tv_count = (TextView) view.findViewById(R.id.tv_count);
         sp_transfer_printer = (Spinner) view.findViewById(R.id.sp_transfer_printer);
-//        ch_transfer_printer = (CheckBox) view.findViewById(R.id.ch_transfer_printer);
+        ch_transfer_printer = (CheckBox) view.findViewById(R.id.ch_reprint);
         PltScanTransferShared = new PltScanTransferShared(getContext());
         sp_transfer_print_copies = (Spinner) view.findViewById(R.id.sp_transfer_print_copies);
 
@@ -215,16 +218,16 @@ public class BuildingDeliveryPalletFragment extends Fragment {
 //            }
         //    }
 
-//        ch_transfer_printer.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-//            @Override
-//            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-//                if (buttonView.isChecked()) {
-//                    //openPopupReprint();
-//                } else {
-//                    // not checked
-//                }
-//            }
-//        });
+        ch_transfer_printer.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                if (buttonView.isChecked()) {
+                    openPopupReprint();
+                } else {
+                    // not checked
+                }
+            }
+        });
 
 //        tv_plt_route_id.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
 //            @Override
@@ -982,18 +985,104 @@ public class BuildingDeliveryPalletFragment extends Fragment {
         PltScanTransferShared.savePrinter("");
 
     }
-    private void reprint(){
-        String printer = sp_transfer_printer.getSelectedItem().toString();
-        remark = Remarks.getText().toString();
-//                    if (tv_plt_shopname.getText() != null && !tv_plt_shopname.getText().equals("")) {
-//                        okMessage("Alert", "Pls Select Shopname First", getContext());
-//                    } else {
-        if (printer.isEmpty() || printer.toUpperCase().contains("SELECT")) {
-            okMessage("Message", "Please select printer", getContext());
-            b_Result = false;
+    private void openPopupReprint() {
+        if (palletReprintDialog != null && palletReprintDialog.isShowing()) {
+            return;
         }
-        else{
+        Dialog dialog = new Dialog(requireContext());
+        palletReprintDialog = dialog;
+        dialog.setCancelable(false);
+        dialog.setContentView(R.layout.popup_pallet_reprint);
+        EditText palletNumber = dialog.findViewById(R.id.et_buildpallet_popup_reprint_palletno);
+        Button print = dialog.findViewById(R.id.bt_buildpallet_popup_reprint_print);
+        Button close = dialog.findViewById(R.id.bt_buildpallet_popup_reprint_close);
+        print.setOnClickListener(v -> reprint(dialog, palletNumber, print, close));
+        close.setOnClickListener(v -> dialog.dismiss());
+        dialog.setOnDismissListener(d -> {
+            ch_transfer_printer.setChecked(false);
+            if (palletReprintDialog == dialog) {
+                palletReprintDialog = null;
+            }
+        });
+        dialog.show();
+        palletNumber.requestFocus();
+    }
 
+    private void reprint(Dialog dialog, EditText palletNumber, Button print, Button close) {
+        String palletNo = palletNumber.getText().toString().trim();
+        if (palletNo.isEmpty()) {
+            palletNumber.setError("Please enter Pallet Number");
+            palletNumber.requestFocus();
+            return;
         }
+        Object selectedPrinter = sp_transfer_printer.getSelectedItem();
+        if (selectedPrinter == null || selectedPrinter.toString().trim().isEmpty()
+                || selectedPrinter.toString().toUpperCase(java.util.Locale.ROOT).contains("SELECT")) {
+            okMessage("Reprint", "Please select printer", getContext());
+            return;
+        }
+        if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled()) {
+            okMessage("Reprint", "Please enable Bluetooth", getContext());
+            return;
+        }
+        String printer = selectedPrinter.toString();
+        String copies = sp_transfer_print_copies.getSelectedItem().toString();
+        print.setEnabled(false);
+        close.setEnabled(false);
+        palletNumber.setEnabled(false);
+        print.setText("Printing...");
+
+        new AsyncTask<Void, Void, String>() {
+            @Override
+            protected String doInBackground(Void... params) {
+                try {
+                    BuildingDeliveryPalletControl.PalletReprintDetails details =
+                            objbuildingdelPalletControl.loadPalletForReprint(palletNo);
+                    if (details == null) {
+                        return objGlobal.getErrorMessage();
+                    }
+                    byte[] label = objSample_Print.getRoutePalletPrint(
+                            details.palletNo, details.preparedBy, "", details.entryDate,
+                            details.transferCount, details.deliveryDate, details.serialNo,
+                            copies, details.shopName);
+                    if (!bluetoothPort.isConnected()) {
+                        bluetoothPort.connect(mBluetoothAdapter.getRemoteDevice(printer));
+                        btThread = new Thread(new RequestHandler());
+                        btThread.start();
+                    }
+                    if (!objSample_Print.PrintBarcodeByte(label)) {
+                        return "Printer error: " + objGlobal.getErrorMessage();
+                    }
+                    return null;
+                } catch (Exception e) {
+                    return "Unable to reprint pallet: " + e.toString();
+                }
+            }
+
+            @Override
+            protected void onPostExecute(String error) {
+                if (!isAdded() || getView() == null || palletReprintDialog != dialog) {
+                    return;
+                }
+                if (error == null) {
+                    dialog.dismiss();
+                } else {
+                    print.setEnabled(true);
+                    close.setEnabled(true);
+                    palletNumber.setEnabled(true);
+                    print.setText("Print");
+                    okMessage("Reprint", error, getContext());
+                }
+            }
+        }.execute();
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (palletReprintDialog != null) {
+            palletReprintDialog.dismiss();
+            palletReprintDialog = null;
+        }
+        super.onDestroyView();
     }
 }

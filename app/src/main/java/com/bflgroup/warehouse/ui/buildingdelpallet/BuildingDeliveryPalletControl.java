@@ -538,6 +538,59 @@ public class BuildingDeliveryPalletControl {
     }
 
 
+    public static class PalletReprintDetails {
+        public final String palletNo;
+        public final String preparedBy;
+        public final String shopName;
+        public final String serialNo;
+        public final String entryDate;
+        public final String deliveryDate;
+        public final String transferCount;
+
+        private PalletReprintDetails(ResultSet result) throws SQLException {
+            palletNo = result.getString("PalletNo");
+            shopName = result.getString("ShopName");
+            serialNo = result.getString("Sn");
+            entryDate = result.getString("BuildDate");
+            deliveryDate = result.getString("DeliveryDate");
+            transferCount = result.getString("TransferCount");
+            String inCharge = result.getString("InCharge");
+            if (inCharge != null && inCharge.startsWith("ANDRPLT - ")) {
+                inCharge = inCharge.substring("ANDRPLT - ".length());
+                int routeSeparator = inCharge.lastIndexOf(" - ");
+                if (routeSeparator >= 0) {
+                    inCharge = inCharge.substring(0, routeSeparator);
+                }
+            }
+            preparedBy = inCharge == null ? "" : inCharge;
+        }
+    }
+
+    public PalletReprintDetails loadPalletForReprint(String palletNo) {
+        if (!checkConnection()) {
+            return null;
+        }
+        String query = "SELECT h.PalletNo, h.ShopName, h.Sn, h.InCharge, "
+                + "ISNULL(CONVERT(varchar(10), h.EntryDate, 103), '') AS BuildDate, "
+                + "ISNULL(CONVERT(varchar(10), h.DelDate, 103), '') AS DeliveryDate, "
+                + "(SELECT COUNT(*) FROM bfldata.dbo.GoodsIssueDet d WHERE d.Sn = h.Sn) AS TransferCount "
+                + "FROM bfldata.dbo.GoodsIssueHead h WHERE h.PalletNo = '"
+                + palletNo.replace("'", "''") + "'";
+        try (ResultSet result = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (result == null) {
+                return null;
+            }
+            if (!result.next()) {
+                objGlobal.setErrorMessage("Pallet number not found: " + palletNo);
+                return null;
+            }
+            return new PalletReprintDetails(result);
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to load pallet for reprint: " + e.toString());
+            return null;
+        }
+    }
+
     public String GeneratePallet(String ShopName) throws SQLException {
         ResultSet rs2;
         PalletNo = "";

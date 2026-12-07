@@ -777,14 +777,14 @@ public class UsaBoxBuildingFragment extends Fragment {
                 et_build_usabox_popup_qty.setText("1");
         }
         String scan = et_build_usabox_popup_itemcode.getText().toString();
-        String itemcode="";
-        String pono="0000";
-        String[] parts;
-        if (scan.contains("/")) {
-            parts = scan.split("/");
+        String itemcode;
+        String pono = "0000";
+        String[] parts = scan.split("/");
+        if (parts.length >= 3) {
             itemcode = parts[0];
             pono = parts[2];
         } else {
+            scan = scan.replace("/", "");
             itemcode = scan;
         }
         int qty = Integer.parseInt(et_build_usabox_popup_qty.getText().toString());
