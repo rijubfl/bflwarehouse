@@ -137,7 +137,7 @@ public class UsaBoxBuildingControl {
         }
     }
 
-    public boolean validateItemcode(boolean edit, String itemcode, String selGroupCode, String selCategory, String selPalletype, String gender, int qty, String allowMix, String boxType, String selitems, String contno,String pono) {
+    public boolean validateItemcode(boolean edit, String itemcode, String selGroupCode, String selCategory, String selPalletype, String gender, int qty, String allowMix, String boxType, String selitems, String contno,String pono,String scan) {
         if (itemcode.trim().equals("")) {
             objGlobal.setErrorMessage("Empty itemcode, please rescan");
             return false;
@@ -149,6 +149,14 @@ public class UsaBoxBuildingControl {
             }
         }
         try {
+            if(objGlobal.getR1BuildingOnlyBarcode()) {
+                rs = dbConnection.getResultSet("select top 1 itemcode from bfldata.dbo.R1BarcodeLog where Barcode='" + scan + "' order by TrnDate desc", objGlobal.getConnection());
+                if (rs.next()) {
+                } else {
+                    objGlobal.setErrorMessage("Invalid barcode." + scan);
+                    return false;
+                }
+            }
             if (itemcode.startsWith("0")) {
                 itemcode = itemcode.replaceFirst("^0+", "");
             }

@@ -41,6 +41,7 @@ public class Controls {
             objGlobal.setSkipBatchIn(false);
             objGlobal.setEnterQty(false);
             objGlobal.setHideKeyPad(true);
+            objGlobal.setR1BuildingOnlyBarcode(true);
             objGlobal.setMaxTotInBin(1);
             objGlobal.setCountryWiseBoxPrefix("U");
             objGlobal.setWarehouse("");
@@ -104,6 +105,9 @@ public class Controls {
                     objGlobal.setValidateGinCustomsClearance(rs.getString("status"));
                 if (rs.getString("descr").toUpperCase().equals("LPMORAPOPALLETBUILD"))
                     objGlobal.setLpmOrapoChecking(rs.getString("status"));
+                if (rs.getString("descr").toUpperCase().equals("R1BUILDINGONLYBARCODE"))
+                    if (rs.getString("status").toString().equals("N"))
+                        objGlobal.setR1BuildingOnlyBarcode(false);
             }
 
             rs = objDBConnection.getResultSet("select distinct Warehouse,TransferPrefix,TransferPrefixPda,TransferPrefixRobo " +

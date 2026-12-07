@@ -52,6 +52,7 @@ public class Global {
     private static String delDate;
     private static String workLocation;
     private static boolean skipBatchIn;
+    private static boolean r1BuildingOnlyBarcode;
     private static List<String> activeMenuByUser;
     private static String shopName;
     private static String branchLetter;
@@ -77,6 +78,14 @@ public class Global {
             instance = new Global();
         }
         return instance;
+    }
+
+    public static boolean getR1BuildingOnlyBarcode() {
+        return r1BuildingOnlyBarcode;
+    }
+
+    public static void setR1BuildingOnlyBarcode(boolean r1BuildingOnlyBarcode) {
+        Global.r1BuildingOnlyBarcode = r1BuildingOnlyBarcode;
     }
 
     public static String getCountryDbName() {

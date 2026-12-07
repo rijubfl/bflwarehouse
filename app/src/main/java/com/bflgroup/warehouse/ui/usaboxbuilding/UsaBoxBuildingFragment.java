@@ -797,7 +797,7 @@ public class UsaBoxBuildingFragment extends Fragment {
         if (rb_usa_box_usa_category.isChecked()) buildType = "USA";
         if (rb_usa_box_tcm_category.isChecked()) buildType = "TCM";
         tv_build_usabox_popup_last_scan.setText(scan);
-        b_Result = objUsaBoxBuildingControl.validateItemcode(flagEdit, itemcode, "", "", palletType, gender, qty, allowMix, buildType, selitems, contno,pono);
+        b_Result = objUsaBoxBuildingControl.validateItemcode(flagEdit, itemcode, "", "", palletType, gender, qty, allowMix, buildType, selitems, contno,pono,scan);
         et_build_usabox_popup_itemcode.setEnabled(true);
         if (!b_Result) {
             tv_build_usabox_popup_last_scan.setText(objGlobal.getErrorMessage());
