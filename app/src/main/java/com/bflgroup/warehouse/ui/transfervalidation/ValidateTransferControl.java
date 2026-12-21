@@ -137,15 +137,24 @@ public class ValidateTransferControl {
     public ArrayList<ValidateTransferScanItemsAll> loadTransferScan(String trfNo) {
         ArrayList<ValidateTransferScanItemsAll> listTransferScan = new ArrayList<ValidateTransferScanItemsAll>();
         try {
-            rs = dbConnection.getResultSet("select distinct itemcode, quantity, scanQty,Diff,Scandate,time from BFLDATA..tmpvalidatetransfer where trfno = '" + trfNo + "' and deviceID = '"+objGlobal.getDeviceName()+"' order by scandate,time desc", objGlobal.getConnection());
+            rs = dbConnection.getResultSet(transferScanQuery(trfNo), objGlobal.getConnection());
             while (rs.next()) {
-                listTransferScan.add(new ValidateTransferScanItemsAll(rs.getString("itemcode"), rs.getInt("quantity"), rs.getInt("scanQty"), rs.getInt("Diff")));
+                listTransferScan.add(new ValidateTransferScanItemsAll(rs.getString("itemcode"), rs.getInt("scanQty"), rs.getInt("quantity"), rs.getInt("Diff")));
             }
                 return listTransferScan;
         } catch (Exception ex) {
             objGlobal.setErrorMessage("WarehouseGRNNewControl:loadGinGrnScan:" + ex.toString());
+            listTransferScan.clear();
             return listTransferScan;
         }
+    }
+
+    private String transferScanQuery(String trfNo) {
+        return "SELECT itemcode, SUM(Quantity) AS quantity, SUM(ISNULL(ScanQty, 0)) AS scanQty, "
+                + "SUM(Quantity) - SUM(ISNULL(ScanQty, 0)) AS Diff "
+                + "FROM BFLDATA..tmpvalidatetransfer WHERE trfno = '" + trfNo.replace("'", "''")
+                + "' AND deviceId = '" + objGlobal.getDeviceName().replace("'", "''")
+                + "' GROUP BY itemcode ORDER BY MAX(scanDate) DESC, MAX(time) DESC";
     }
 
     public boolean validItemcode(String trfno, String itemcode) {
@@ -154,22 +163,21 @@ public class ValidateTransferControl {
             if (!dbConnection.getServerDateTime(objGlobal.getConnection())) {
                 return false;
             }
-            query = "select * from BFLDATA..tmpvalidatetransfer where itemcode='" + itemcode + "' and trfno = '"+trfno+"' and deviceId = '"+objGlobal.getDeviceName() +"'";
-            stmt = objGlobal.getConnection().createStatement();
-            rs = stmt.executeQuery(query);
-            if (rs.next()) {
-
-                String query1 = "update BFLDATA..tmpvalidatetransfer set scanQty = scanQty + 1, Diff =  (Quantity - (ScanQty + 1)), scanDate = '"+objGlobal.getServerDate()+"' ,time = '"+objGlobal.getServerTime() +"' where itemcode='" + itemcode + "' and trfno = '"+trfno+"' and deviceId = '"+objGlobal.getDeviceName() +"'";
-                if (!dbConnection.insertUpdate(query1, objGlobal.getConnection())) {
-                    objGlobal.getConnection().rollback();
-                    return false;
-                }
-                        ScanTotalCount(trfNo);
-                        DiffTotalCount(trfNo);
-                return true;
-            } else {
+            // One scan increments one row, including transfers loaded before item grouping was added.
+            String query1 = ";WITH itemToScan AS (SELECT TOP (1) * "
+                    + "FROM BFLDATA..tmpvalidatetransfer WHERE itemcode = '" + itemcode.replace("'", "''")
+                    + "' AND trfno = '" + trfno.replace("'", "''")
+                    + "' AND deviceId = '" + objGlobal.getDeviceName().replace("'", "''")
+                    + "' ORDER BY CASE WHEN ISNULL(ScanQty, 0) < Quantity THEN 0 ELSE 1 END) "
+                    + "UPDATE itemToScan SET ScanQty = ISNULL(ScanQty, 0) + 1, "
+                    + "Diff = Quantity - (ISNULL(ScanQty, 0) + 1), "
+                    + "scanDate = '" + objGlobal.getServerDate() + "', time = '" + objGlobal.getServerTime() + "'";
+            if (dbConnection.insertUpdateInt(query1, objGlobal.getConnection()) <= 0) {
                 return false;
             }
+            ScanTotalCount(trfno);
+            DiffTotalCount(trfno);
+            return true;
         } catch (Exception ex) {
             objGlobal.setErrorMessage("GrnTransferControl:validateTransferNumber:" + ex.toString());
             return false;
@@ -246,8 +254,8 @@ public class ValidateTransferControl {
                 rs = dbConnection.getResultSet(query4, objGlobal.getConnection());
                 if (!rs.next()) {
                     String query1 = "insert into BFLDATA..tmpvalidatetransfer(trfno,itemcode,shopname,userId,username,trfdate,scanDate,time,deviceId,quantity,scanqty,Diff,costcode) " +
-                            "select '" + trfNo + "', itemcode, '" + Shopname + "','" + objGlobal.getUserId() + "','" + objGlobal.getUserName() + "',trfdate,'" + objGlobal.getServerDate() + "','" + objGlobal.getServerTime() + "'" +
-                            ",'" + objGlobal.getDeviceName() + "', quantity, 0,0,'" + Costcode + "' from " + Dataname + "..vTransferDetail where trfno = '" + trfNo + "' and costcodeto = '" + Costcode + "'";
+                            "select '" + trfNo + "', itemcode, '" + Shopname + "','" + objGlobal.getUserId() + "','" + objGlobal.getUserName() + "',MAX(trfdate),'" + objGlobal.getServerDate() + "','" + objGlobal.getServerTime() + "'" +
+                            ",'" + objGlobal.getDeviceName() + "', SUM(quantity), 0,SUM(quantity),'" + Costcode + "' from " + Dataname + "..vTransferDetail where trfno = '" + trfNo + "' and costcodeto = '" + Costcode + "' GROUP BY itemcode";
                     if (!dbConnection.insertUpdate(query1, objGlobal.getConnection())) {
                         objGlobal.getConnection().rollback();
                         return null;
@@ -255,10 +263,10 @@ public class ValidateTransferControl {
                 }
 
 
-            rs = dbConnection.getResultSet("select distinct itemcode, quantity, scanQty,Diff,scandate,time from BFLDATA..tmpvalidatetransfer where trfno = '" + trfNo + "' and deviceId = '" +objGlobal.getDeviceName()+ "' order by scandate,time desc", objGlobal.getConnection());
+            rs = dbConnection.getResultSet(transferScanQuery(trfNo), objGlobal.getConnection());
             while (rs.next()) {
 
-                arr.add(new ValidateTransferScanItemsAll(rs.getString("itemcode"), rs.getInt("quantity"), rs.getInt("scanQty"), rs.getInt("Diff")));
+                arr.add(new ValidateTransferScanItemsAll(rs.getString("itemcode"), rs.getInt("scanQty"), rs.getInt("quantity"), rs.getInt("Diff")));
                 // result = dbConnection.insertUpdate("", objGlobal.getConnection());
 
 //                if (result == false) {
@@ -310,13 +318,15 @@ public class ValidateTransferControl {
                 objGlobal.getConnection().setAutoCommit(true);
                 return false;
             }
-            if (!dbConnection.insertUpdate("insert into bfldata.dbo.validatetransferDet (EntryNo,GINNo,TrfNo,Itemcode,RfId,ScanMode,TrfQty,ScanQty,Diff) select distinct '"+sn+"',0,trfno,itemcode,Itemcode,0,Quantity,ScanQty,Diff  from BFLDATA..tmpvalidatetransfer where trfno = '"+trfNo+"' and deviceId = '"+objGlobal.getDeviceName()+"'", objGlobal.getConnection())) {
+            if (!dbConnection.insertUpdate("insert into bfldata.dbo.validatetransferDet (EntryNo,GINNo,TrfNo,Itemcode,RfId,ScanMode,TrfQty,ScanQty,Diff) select '"+sn+"',0,trfno,itemcode,Itemcode,0,SUM(Quantity),SUM(ISNULL(ScanQty,0)),SUM(Quantity)-SUM(ISNULL(ScanQty,0)) from BFLDATA..tmpvalidatetransfer where trfno = '"+trfNo+"' and deviceId = '"+objGlobal.getDeviceName()+"' GROUP BY trfno,itemcode", objGlobal.getConnection())) {
                 objGlobal.getConnection().rollback();
                 objGlobal.getConnection().setAutoCommit(true);
                 return false;
             }
             objGlobal.getConnection().commit();
             objGlobal.getConnection().setAutoCommit(true);
+            setGrnRfEnGlb(String.valueOf(sn));
+            setTrfNo(trfNo);
             return true;
         } catch (Exception ex) {
             try {

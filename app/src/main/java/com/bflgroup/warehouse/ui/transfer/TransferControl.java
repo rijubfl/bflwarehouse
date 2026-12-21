@@ -116,52 +116,58 @@ public class TransferControl {
                 return false;
             }
             boolean rcFound = false;
-            rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpRfidPdaTransferItems where DeviceName='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection());
-            while (rs.next()) {
-                rcFound = true;
-                if (scanType.equals("SerializedCode")) {
-                    if (!validateSerializedCode(true, rs.getString("SerializedCode"), rs.getInt("qty"), selShop)) {
-                        return false;
+            try (ResultSet transferItems = dbConnection.getResultSet(
+                    "select * from bfldata.dbo.tmpRfidPdaTransferItems where DeviceName='"
+                            + objGlobal.getDeviceName() + "'", objGlobal.getConnection())) {
+                if (transferItems == null) {
+                    return false;
+                }
+                while (transferItems.next()) {
+                    rcFound = true;
+                    if (scanType.equals("SerializedCode")) {
+                        if (!validateSerializedCode(true, transferItems.getString("SerializedCode"), transferItems.getInt("qty"), selShop)) {
+                            return false;
+                        }
                     }
-                }
-                if (scanType.equals("RFID/QR")) {
-                    String scan = rs.getString("SerializedCode");
-                    if (scan == null || scan.isEmpty()) {
-                        scan = rs.getString("RFID");
+                    if (scanType.equals("RFID/QR")) {
+                        String scan = transferItems.getString("SerializedCode");
+                        if (scan == null || scan.isEmpty()) {
+                            scan = transferItems.getString("RFID");
+                        }
+                        if (!validateRfidOrSerializedCode(true, scan, transferItems.getInt("qty"), selShop)) {
+                            return false;
+                        }
                     }
-                    if (!validateRfidOrSerializedCode(true, scan, rs.getInt("qty"), selShop)) {
-                        return false;
+                    if (scanType.equals("RFID / SerializedCode")) {
+                        /*if (!validateRfid(true, transferItems.getString("rfid"), transferItems.getInt("qty"), selShop)) {
+                            return false;
+                        }*/
+                        String scan = transferItems.getString("serializedCode");
+                        if (scan == null || scan.isEmpty())
+                            scan = transferItems.getString("RFID");
+                        if (!validateRfid(true, scan, transferItems.getInt("qty"), selShop)) {
+                            return false;
+                        }
                     }
-                }
-                if (scanType.equals("RFID / SerializedCode")) {
-                    /*if (!validateRfid(true, rs.getString("rfid"), rs.getInt("qty"), selShop)) {
-                        return false;
-                    }*/
-                    String scan = rs.getString("serializedCode");
-                    if (scan == null || scan.isEmpty())
-                        scan = rs.getString("RFID");
-                    if (!validateRfid(true, scan, rs.getInt("qty"), selShop)) {
-                        return false;
+                    if (scanType.equals("Barcode")) {
+                        if (!validateBarcode(true, transferItems.getString("barcode"), transferItems.getInt("qty"), selShop)) {
+                            return false;
+                        }
                     }
-                }
-                if (scanType.equals("Barcode")) {
-                    if (!validateBarcode(true, rs.getString("barcode"), rs.getInt("qty"), selShop)) {
-                        return false;
+                    if (scanType.equals("Itemcode")) {
+                        if (!validateItemcode(true, transferItems.getString("itemcode"), transferItems.getInt("qty"), selShop, scanType)) {
+                            return false;
+                        }
                     }
-                }
-                if (scanType.equals("Itemcode")) {
-                    if (!validateItemcode(true, rs.getString("itemcode"), rs.getInt("qty"), selShop, scanType)) {
-                        return false;
+                    if (scanType.equals("ROBO Direct")) {
+                        return true;
                     }
-                }
-                if (scanType.equals("ROBO Direct")) {
-                    return true;
-                }
-                if (scanType.equals("Box")) {
-                    return true;
-                }
-                if (scanType.equals("Transfer")) {
-                    return true;
+                    if (scanType.equals("Box")) {
+                        return true;
+                    }
+                    if (scanType.equals("Transfer")) {
+                        return true;
+                    }
                 }
             }
             if (!rcFound) {
@@ -704,8 +710,48 @@ public class TransferControl {
         }
     }
 
+    private boolean validateItemShopAssignment(String itemcode, String selectedShop) {
+        String itemValue = itemcode.replace("'", "''");
+        String query = "SELECT DISTINCT LTRIM(RTRIM(ShopName)) AS ShopName FROM ("
+                + "SELECT ShopName FROM BFLDATA.dbo.RFPairDetail WHERE ItemCode = '" + itemValue + "' "
+                + "UNION ALL SELECT ShopName FROM DATAREPORTING.dbo.EPCBarcodes WHERE ItemCode = '"
+                + itemValue + "') assignments WHERE ISNULL(LTRIM(RTRIM(ShopName)), '') <> ''";
+        List<String> assignedShops = new ArrayList<>();
+        boolean matchesShop = false;
+        try (ResultSet shops = dbConnection.getResultSet(query, objGlobal.getConnection())) {
+            if (shops == null) {
+                return false;
+            }
+            while (shops.next()) {
+                String assignedShop = shops.getString("ShopName");
+                assignedShops.add(assignedShop);
+                if (selectedShop.trim().equalsIgnoreCase(assignedShop)) {
+                    matchesShop = true;
+                }
+            }
+        } catch (SQLException e) {
+            objGlobal.setErrorMessage("Unable to check item shop assignment: " + e);
+            return false;
+        }
+        if (matchesShop) {
+            return true;
+        }
+        if (assignedShops.isEmpty()) {
+            objGlobal.setErrorMessage("No shop assignment found for item " + itemcode
+                    + ". Cannot transfer it to " + selectedShop + ".");
+        } else {
+            objGlobal.setErrorMessage("Item " + itemcode + " belongs to " + assignedShops
+                    + ". This transfer is for " + selectedShop + ".");
+        }
+        return false;
+    }
+
     public boolean validateItemcode(boolean valid, String itemcode, int qty, String selShop, String scanType) {
         String description = "", shopName = "", itemCode = "", trfNo = "", trfDate = "", rfid = "", barcode = "", size = "";
+        if (selShop == null || selShop.trim().isEmpty()) {
+            objGlobal.setErrorMessage("Please select Shop");
+            return false;
+        }
         if (!checkConnection()) {
             return false;
         }
@@ -782,8 +828,7 @@ public class TransferControl {
                     objGlobal.setErrorMessage("Itemcode information is not found (I), Itemcode:" + itemcode);
                     return false;
                 }
-                if (!selShop.equals(shopName) && !selShop.isEmpty()) {
-                    objGlobal.setErrorMessage("Selected shop is (" + selShop + ") not match with paired shop (" + shopName + ")");
+                if (!validateItemShopAssignment(itemCode, selShop)) {
                     return false;
                 }
                 if (!valid) {
