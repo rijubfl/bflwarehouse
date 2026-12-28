@@ -39,7 +39,7 @@ public class UsaBoxBuildingControl {
         if (!dbConnection.checkConnectionClosed()) {
             b_Result = dbConnection.connectDb();
             if (!b_Result) {
-                objGlobal.setErrorMessage("BinBatchInControl.checkConnection : Connection error");
+                objGlobal.setErrorMessage("UsaBoxBuildingControl.checkConnection : Connection error");
                 return false;
             }
         }
@@ -137,6 +137,14 @@ public class UsaBoxBuildingControl {
         }
     }
 
+    private ResultSet getItemValidationResult(String query, Connection connection) throws SQLException {
+        ResultSet result = dbConnection.getResultSet(query, connection);
+        if (result == null) {
+            throw new SQLException(objGlobal.getErrorMessage());
+        }
+        return result;
+    }
+
     public boolean validateItemcode(boolean edit, String itemcode, String selGroupCode, String selCategory, String selPalletype, String gender, int qty, String allowMix, String boxType, String selitems, String contno,String pono,String scan) {
         if (itemcode.trim().equals("")) {
             objGlobal.setErrorMessage("Empty itemcode, please rescan");
@@ -148,9 +156,12 @@ public class UsaBoxBuildingControl {
                 return false;
             }
         }
+        if (!checkConnection()) {
+            return false;
+        }
         try {
             if(objGlobal.getR1BuildingOnlyBarcode()) {
-                rs = dbConnection.getResultSet("select top 1 itemcode from bfldata.dbo.R1BarcodeLog where Barcode='" + scan + "' order by TrnDate desc", objGlobal.getConnection());
+                rs = getItemValidationResult("select top 1 itemcode from bfldata.dbo.R1BarcodeLog where Barcode='" + scan + "' order by TrnDate desc", objGlobal.getConnection());
                 if (rs.next()) {
                 } else {
                     objGlobal.setErrorMessage("Invalid barcode." + scan);
@@ -160,21 +171,21 @@ public class UsaBoxBuildingControl {
             if (itemcode.startsWith("0")) {
                 itemcode = itemcode.replaceFirst("^0+", "");
             }
-            rs = dbConnection.getResultSet("select top 1 itemcode from bfldata.dbo.ScanWrongItem where (itemcode like '%" + itemcode + "%' or itemcode like '%" + itemcode + "%')", objGlobal.getConnection());
+            rs = getItemValidationResult("select top 1 itemcode from bfldata.dbo.ScanWrongItem where (itemcode like '%" + itemcode + "%' or itemcode like '%" + itemcode + "%')", objGlobal.getConnection());
             if (rs.next()) {
                 objGlobal.setErrorMessage("Invalid itemcode. Please check" + itemcode);
                 return false;
             }
             String division = "",department="";
-            rs = dbConnection.getResultSet("select top 1 itemcode,groupcode from usa.dbo.upcbarcodes where upc='" + itemcode + "' order by trndate desc", objGlobal.getConnection());
+            rs = getItemValidationResult("select top 1 itemcode,groupcode from usa.dbo.upcbarcodes where upc='" + itemcode + "' order by trndate desc", objGlobal.getConnection());
             if (rs.next()) {
                 itemcode = rs.getString("itemcode").toString();
             }
-            rs = dbConnection.getResultSet("select top 1 Division,Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode='" + itemcode + "'", objGlobal.getConnection());
+            rs = getItemValidationResult("select top 1 Division,Department from DATAREPORTING.dbo.vUPC_SUBCLASS where itemcode='" + itemcode + "'", objGlobal.getConnection());
             if (rs.next()) {
                 division = rs.getString("Division");
                 department = rs.getString("Department");
-                rs = dbConnection.getResultSet("select top 1 division from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection());
+                rs = getItemValidationResult("select top 1 division from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     if (!rs.getString("Division").equals("LFL") && division.equals("LFL")) {
                         objGlobal.setErrorMessage("The scanned item " + itemcode + " is LFL item. Please build with LFL items only");
@@ -186,7 +197,7 @@ public class UsaBoxBuildingControl {
                     }
                 }
             }
-            rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and itemcode='" + itemcode + "' and PoNo='"+ pono + "'", objGlobal.getConnection());
+            rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and itemcode='" + itemcode + "' and PoNo='"+ pono + "'", objGlobal.getConnection());
             if (rs.next()) {
                 if (edit) {
                     if (qty == 0) {
@@ -267,7 +278,7 @@ public class UsaBoxBuildingControl {
                 }
             }
             boolean valid = true;
-            rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and (isnull(itemcode,'')='' or isnull(itemname,'')='' or isnull(GroupCode,'')='' or " +
+            rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and (isnull(itemcode,'')='' or isnull(itemname,'')='' or isnull(GroupCode,'')='' or " +
                     "isnull(BuildingCategory,'')='')", objGlobal.getConnection());
             if (rs.next()) {
                 if (rs.getString("itemcode").isEmpty()) {
@@ -285,7 +296,7 @@ public class UsaBoxBuildingControl {
                 }
             }
             if (!allowMix.equals("Y")) {
-                rs = dbConnection.getResultSet("select cnt=count(distinct BuildingCategory) from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' having " +
+                rs = getItemValidationResult("select cnt=count(distinct BuildingCategory) from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' having " +
                         "count(distinct BuildingCategory)>1", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Multiple Building Category is not allowed - " + itemcode);
@@ -293,14 +304,14 @@ public class UsaBoxBuildingControl {
                 }
             }
             if (boxType.equals("TCM")) {
-                rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and Division<>'TCM'", objGlobal.getConnection());
+                rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and Division<>'TCM'", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Some items found in TCM Division, itemcode: " + itemcode);
                     valid = false;
                 }
             }
             if (selPalletype.equals("PS") || selPalletype.equals("PW") || selPalletype.equals("PT") || selPalletype.equals("PV")) {
-                rs = dbConnection.getResultSet("select * from online.dbo.PhotoShoot where upc='" + itemcode + "'", objGlobal.getConnection());
+                rs = getItemValidationResult("select * from online.dbo.PhotoShoot where upc='" + itemcode + "'", objGlobal.getConnection());
                 if (!rs.next()) {
                     objGlobal.setErrorMessage("ItemCode is not found for Photo Shoot - " + itemcode);
                     valid = false;
@@ -312,7 +323,7 @@ public class UsaBoxBuildingControl {
                 }
             }
             if (selPalletype.equals("PC")) {
-                rs = dbConnection.getResultSet("select * from usa..USAPriceChange where itemcode = '" + itemcode + "' and NewPrice > 1", objGlobal.getConnection());
+                rs = getItemValidationResult("select * from usa..USAPriceChange where itemcode = '" + itemcode + "' and NewPrice > 1", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Cannot build with Price Checking(PC) type. The item " + itemcode + " already has a selling price.");
                     valid = false;
@@ -320,27 +331,27 @@ public class UsaBoxBuildingControl {
             }
 
             if (selPalletype.equals("RW") || selPalletype.equals("YH") || selPalletype.equals("BX") || selPalletype.equals("BZ") || selPalletype.equals("OW")) {
-                rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and season<>'W'", objGlobal.getConnection());
+                rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and season<>'W'", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Some items found Season Summer, itemcode: " + itemcode);
                     valid = false;
                 }
             }
             if (selPalletype.equals("R1") || selPalletype.equals("YG") || selPalletype.equals("AX") || selPalletype.equals("BZ") || selPalletype.equals("OH")) {
-                rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and season='W'", objGlobal.getConnection());
+                rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and season='W'", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Some items found Season Winter, itemcode: " + itemcode);
                     valid = false;
                 }
             }
             if (selitems.equals("Y")) {
-                rs = dbConnection.getResultSet("select PalletTypes from bfldata.dbo.BuildSpecialType where itemcode='" + itemcode + "' and PalletTypes='" + selPalletype + "'", objGlobal.getConnection());
+                rs = getItemValidationResult("select PalletTypes from bfldata.dbo.BuildSpecialType where itemcode='" + itemcode + "' and PalletTypes='" + selPalletype + "'", objGlobal.getConnection());
                 if (!rs.next()) {
                     objGlobal.setErrorMessage("Itemcode (" + itemcode + ") is not allowed to build this pallet type (" + selPalletype + ")");
                     valid = false;
                 }
             } else {
-                rs = dbConnection.getResultSet("select PalletTypes from bfldata.dbo.BuildSpecialType where itemcode='" + itemcode + "'", objGlobal.getConnection());
+                rs = getItemValidationResult("select PalletTypes from bfldata.dbo.BuildSpecialType where itemcode='" + itemcode + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Itemcode (" + itemcode + ") is not allowed to build this pallet type (" + selPalletype + ")");
                     valid = false;
@@ -349,7 +360,7 @@ public class UsaBoxBuildingControl {
             objUsaBoxBuildingGlobal.setScanBuildingCategory("");
             objUsaBoxBuildingGlobal.setScanDepartment("");
             objUsaBoxBuildingGlobal.setScanDivision("");
-            rs = dbConnection.getResultSet("select buildingcategory=isnull(buildingcategory,''),department=isnull(department,''),division=isnull(division,'')," +
+            rs = getItemValidationResult("select buildingcategory=isnull(buildingcategory,''),department=isnull(department,''),division=isnull(division,'')," +
                     "season=(case when season='W' then 'WINTER' else 'SUMMER' end) from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and " +
                     "Itemcode='" + itemcode + "'", objGlobal.getConnection());
             if (rs.next()) {
@@ -359,11 +370,11 @@ public class UsaBoxBuildingControl {
             }
             if (objUsaBoxBuildingGlobal.getValidateHoStock().equals("Y")) {
                 int hoQty = 0;
-                rs = dbConnection.getResultSet("select quantity from HODATA.dbo.LocStock where Itemcode='" + itemcode + "' and COSTCODE='001' and LOCCODE='01'", objGlobal.getConnection());
+                rs = getItemValidationResult("select quantity from HODATA.dbo.LocStock where Itemcode='" + itemcode + "' and COSTCODE='001' and LOCCODE='01'", objGlobal.getConnection());
                 if (rs.next()) {
                     hoQty = rs.getInt("quantity");
                 }
-                rs = dbConnection.getResultSet("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and Itemcode='" + itemcode + "' and qty>" + hoQty, objGlobal.getConnection());
+                rs = getItemValidationResult("select * from bfldata.dbo.tmpScanItemsBox where DeviceId='" + objGlobal.getDeviceName() + "' and Itemcode='" + itemcode + "' and qty>" + hoQty, objGlobal.getConnection());
                 if (rs.next()) {
                     objGlobal.setErrorMessage("Cannot proceed, itemcode(" + itemcode + "). Scanned quantity is " + rs.getString("qty") + ", but only " + hoQty + " are available in HO.");
                     valid = false;

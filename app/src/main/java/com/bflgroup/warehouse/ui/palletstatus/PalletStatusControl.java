@@ -41,7 +41,7 @@ public class PalletStatusControl {
     }
 
     boolean getPalletStatus(String scan, String warehouse) {
-        String pltType = "", boxno = "", toteid = "", palletno = "", status = "", buildCategory = "", type = "", checkingType = "", golden = "N",lpmDate="",oraPoNo="";
+        String fPltType = "", pltType = "", boxno = "", toteid = "", palletno = "", status = "", buildCategory = "", type = "", checkingType = "", golden = "N",lpmDate="",oraPoNo="";
         boolean found = false;
         if (!checkConnection()) {
             return false;
@@ -61,6 +61,7 @@ public class PalletStatusControl {
                 toteid = rs.getString("toteid");
                 palletno = rs.getString("palletno");
                 pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("PalletType");
                 status =  rs.getString("Status");
                 lpmDate=rs.getString("lpm");
                 oraPoNo=rs.getString("OraPono");
@@ -68,13 +69,14 @@ public class PalletStatusControl {
                 found = true;
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(toteid,''),palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
+                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(toteid,''),palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),FPalletType=isnull(FPalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
                         "OraPoNo=isnull(OraPoNo,'') from usa.dbo.vupcboxdet where closed='N' and Toteid='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     lpmDate= rs.getString("LPMDt");
                     oraPoNo= rs.getString("OraPoNo");
                     type = "UBOX";
@@ -82,13 +84,14 @@ public class PalletStatusControl {
                 }
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(toteid,''),palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
+                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(toteid,''),palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),FPalletType=isnull(FPalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
                         "OraPoNo=isnull(OraPoNo,'') from usa.dbo.vupcboxdet where closed='N' and BoxNo='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     lpmDate= rs.getString("LPMDt");
                     oraPoNo= rs.getString("OraPoNo");
                     type = "UBOX";
@@ -96,37 +99,40 @@ public class PalletStatusControl {
                 }
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(TotId,''),palletno=isnull(palletno,''),PalletType=isnull(pallettype,'') from BFLDATA.dbo.vr1pallet where " +
+                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(TotId,''),palletno=isnull(palletno,''),PalletType=isnull(pallettype,''),FPalletType=isnull(FPalletType,'') from BFLDATA.dbo.vr1pallet where " +
                         "closed='N' and Totid='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     type = "TBOX";
                     found = true;
                 }
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(TotId,''),palletno=isnull(palletno,''),PalletType=isnull(pallettype,'') from BFLDATA.dbo.vr1pallet where " +
+                rs = dbConnection.getResultSet("select top 1 boxno,toteid=isnull(TotId,''),palletno=isnull(palletno,''),PalletType=isnull(pallettype,''),FPalletType=isnull(FPalletType,'') from BFLDATA.dbo.vr1pallet where " +
                         "closed='N' and BoxNo='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     type = "TBOX";
                     found = true;
                 }
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno='',toteid='',palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
+                rs = dbConnection.getResultSet("select top 1 boxno='',toteid='',palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),FPalletType=isnull(FPalletType,''),LPMDt=convert(varchar,LPMDt,103)," +
                         "OraPoNo=isnull(OraPoNo,'') from usa.dbo.vUPCBoxDet where closed='N' and PalletNo='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     lpmDate= rs.getString("LPMDt");
                     oraPoNo= rs.getString("OraPoNo");
                     type = "UPLT";
@@ -134,13 +140,14 @@ public class PalletStatusControl {
                 }
             }
             if (!found) {
-                rs = dbConnection.getResultSet("select top 1 boxno='',toteid='',palletno=isnull(palletno,''),PalletType=isnull(PalletType,'') from BFLDATA.dbo.vR1Pallet where closed='N' " +
+                rs = dbConnection.getResultSet("select top 1 boxno='',toteid='',palletno=isnull(palletno,''),PalletType=isnull(PalletType,''),FPalletType=isnull(FPalletType,'') from BFLDATA.dbo.vR1Pallet where closed='N' " +
                         "and PalletNo='" + scan + "'", objGlobal.getConnection());
                 if (rs.next()) {
                     boxno = rs.getString("boxno");
                     toteid = rs.getString("toteid");
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
+                    fPltType = rs.getString("FPalletType");
                     type = "TPLT";
                     found = true;
                 }
@@ -239,7 +246,7 @@ public class PalletStatusControl {
                     return false;
                 }
             }
-            objPalletStatusGlobal.setPltType(pltType);
+            objPalletStatusGlobal.setPltType(fPltType);
             objPalletStatusGlobal.setBoxno(boxno);
             objPalletStatusGlobal.setToteid(toteid);
             objPalletStatusGlobal.setPalletno(palletno);

@@ -20,6 +20,7 @@ import com.bflgroup.warehouse.R;
 import com.bflgroup.warehouse.comm.Global;
 import com.bflgroup.warehouse.db.DBConnection;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.ParseException;
@@ -486,7 +487,7 @@ public class GinScantransferControl {
     }
 
     public boolean validateShipNumber(String shipNo) {
-        if (shipNo != null && !shipNo.trim().isEmpty()) {
+        if (!"UAE".equals(objGlobal.getCountryCode()) || (shipNo != null && !shipNo.trim().isEmpty())) {
             return true;
         }
         if (!checkConnection()) {
@@ -609,13 +610,11 @@ public class GinScantransferControl {
 
                         }
                     } catch (Exception e) {
-                        Log.e("", "");
+                        throw e;
                     }
                 }
             } catch (Exception e) {
-                Log.e("Get exception", e.toString());
-                objGlobal.setErrorMessage(e.toString());
-
+                throw e;
             }
             palletSN = palletSN + 1;
             //getGinno =  getGinno + 1;
@@ -642,6 +641,12 @@ public class GinScantransferControl {
                 }
             }
 
+            if (!insertCloudGoodsIssue()) {
+                objGlobal.getConnection().rollback();
+                objGlobal.getConnection().setAutoCommit(true);
+                return false;
+            }
+
         } catch (Exception e) {
             Log.e("Error message", e.toString());
             objGlobal.setErrorMessage(e.toString());
@@ -655,6 +660,57 @@ public class GinScantransferControl {
         deletetemp();
         return true;
 
+    }
+
+    private boolean insertCloudGoodsIssue() {
+        if (!dbConnection.checkCloudConnectionClosed() && !dbConnection.connectCloudDb()) {
+            objGlobal.setErrorMessage("Unable to connect to the cloud database for GoodsIssue");
+            return false;
+        }
+
+        String select = "SELECT h.DelDate, h.ShopName, h.EntryDate, d.TrfNo, "
+                + "d.TrfDate, d.BoxNo, d.Qty, h.PalletNo, d.ShopName AS ActualShop "
+                + "FROM bfldata.dbo.GoodsIssueHead h "
+                + "JOIN bfldata.dbo.GoodsIssueDet d ON d.Sn = h.Sn WHERE h.Sn = ?";
+        String insert = "INSERT INTO bfldata.dbo.GoodsIssue "
+                + "(Sn, DelDate, ShopName, EntryDate, TrfNo, TrfDate, BoxNo, Qty, PalletNo, ActualShop) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement source = objGlobal.getConnection().prepareStatement(select);
+             PreparedStatement destination = objGlobal.getCloudCon().prepareStatement(insert)) {
+            source.setInt(1, palletSN - 1);
+            int count = 0;
+            objGlobal.getCloudCon().setAutoCommit(false);
+            try (ResultSet rows = source.executeQuery()) {
+                while (rows.next()) {
+                    destination.setDouble(1, getGinno);
+                    for (int column = 1; column <= 9; column++) {
+                        destination.setObject(column + 1, rows.getObject(column));
+                    }
+                    destination.addBatch();
+                    count++;
+                }
+            }
+            if (count == 0) {
+                throw new SQLException("No pallet details found for GIN " + getGinno);
+            }
+            destination.executeBatch();
+            objGlobal.getCloudCon().commit();
+            return true;
+        } catch (SQLException e) {
+            try {
+                objGlobal.getCloudCon().rollback();
+            } catch (SQLException rollbackError) {
+                Log.e("Cloud GoodsIssue", "Rollback failed", rollbackError);
+            }
+            objGlobal.setErrorMessage("Unable to insert cloud GoodsIssue: " + e);
+            return false;
+        } finally {
+            try {
+                objGlobal.getCloudCon().setAutoCommit(true);
+            } catch (SQLException e) {
+                Log.e("Cloud GoodsIssue", "Unable to restore auto-commit", e);
+            }
+        }
     }
 
     public Boolean GinReminderDetails(int Ginno) throws SQLException {
