@@ -122,22 +122,14 @@ public class ValidateTransferFragment extends Fragment {
         //   chk_grn_view_saved.setEnabled(true);
         et_grn_transfer_transfer_number.setText(objValidateTransferSharedRef.loadTrfNo());
         loadShopname();
-        if (objValidateTransferSharedRef.loadTrfNo() != "") {
+        if (!objValidateTransferSharedRef.loadTrfNo().isEmpty()) {
             et_grn_transfer_transfer_number.setEnabled(false);
             sp_grn_shopname.setText(objValidateTransferSharedRef.loadShopname());
-            int tft = objGrnTransferControl.TrfTotalCount(objValidateTransferSharedRef.loadTrfNo());
-            int scan = 0;
-            scan = objGrnTransferControl.ScanTotalCount(objValidateTransferSharedRef.loadTrfNo());
-            int diff = 0;
-            diff = objGrnTransferControl.DiffTotalCount(objValidateTransferSharedRef.loadTrfNo());
-            tv_grn_transfer_trf_total.setText(String.valueOf(tft));
-            tv_grn_transfer_scan_total.setText(String.valueOf(scan));
-            tv_grn_transfer_diff_total.setText(String.valueOf(diff));
-
             listGrnTransferScanAll.clear();
             listGrnTransferScanAll = objGrnTransferControl.loadTransferScan(et_grn_transfer_transfer_number.getText().toString());
             objMyGrnTransferScanItemAllAdapter = new MyGrnTransferScanItemAllAdapter(listGrnTransferScanAll);
             lv_grn_transfer_det.setAdapter(objMyGrnTransferScanItemAllAdapter);
+            updateTransferTotals();
 
 
             // chk_grn_transfer_from_shop.setEnabled(false);
@@ -290,18 +282,11 @@ public class ValidateTransferFragment extends Fragment {
                     et_item_code.requestFocus();
                     et_item_code.setFocusable(true);
 
-                    int scan =0;
-                    scan = objGrnTransferControl.ScanTotalCount(objValidateTransferSharedRef.loadTrfNo());
-                    int diff = 0;
-                    diff = objGrnTransferControl.DiffTotalCount(objValidateTransferSharedRef.loadTrfNo());
-//                    tv_grn_transfer_trf_total.setText(String.valueOf(tft));
-                    tv_grn_transfer_scan_total.setText(String.valueOf(scan));
-                    tv_grn_transfer_diff_total.setText(String.valueOf(diff));
-
                     listGrnTransferScanAll.clear();
                     listGrnTransferScanAll = objGrnTransferControl.loadTransferScan(et_grn_transfer_transfer_number.getText().toString());
                     objMyGrnTransferScanItemAllAdapter = new MyGrnTransferScanItemAllAdapter(listGrnTransferScanAll);
                     lv_grn_transfer_det.setAdapter(objMyGrnTransferScanItemAllAdapter);
+                    updateTransferTotals();
 
                 }
                 return true;
@@ -342,18 +327,11 @@ public class ValidateTransferFragment extends Fragment {
                     et_item_code.requestFocus();
                     et_item_code.setFocusable(true);
 
-                    int scan =0;
-                    scan = objGrnTransferControl.ScanTotalCount(objValidateTransferSharedRef.loadTrfNo());
-                    int diff = 0;
-                    diff = objGrnTransferControl.DiffTotalCount(objValidateTransferSharedRef.loadTrfNo());
-//                    tv_grn_transfer_trf_total.setText(String.valueOf(tft));
-                    tv_grn_transfer_scan_total.setText(String.valueOf(scan));
-                    tv_grn_transfer_diff_total.setText(String.valueOf(diff));
-
                     listGrnTransferScanAll.clear();
                     listGrnTransferScanAll = objGrnTransferControl.loadTransferScan(et_grn_transfer_transfer_number.getText().toString());
                     objMyGrnTransferScanItemAllAdapter = new MyGrnTransferScanItemAllAdapter(listGrnTransferScanAll);
                     lv_grn_transfer_det.setAdapter(objMyGrnTransferScanItemAllAdapter);
+                    updateTransferTotals();
 
                 }
                 return true;
@@ -433,11 +411,28 @@ public class ValidateTransferFragment extends Fragment {
         return view;
     }
 
-    void grnSave() {
+    private ValidateTransferTotals updateTransferTotals() {
+        ValidateTransferTotals totals = new ValidateTransferTotals(listGrnTransferScanAll);
+        tv_grn_transfer_trf_total.setText(String.valueOf(totals.transferQuantity));
+        tv_grn_transfer_scan_total.setText(String.valueOf(totals.scannedQuantity));
+        tv_grn_transfer_diff_total.setText(String.valueOf(totals.difference));
+        ValidateTransferGlobal.setTrfTotal(totals.transferQuantity);
+        ValidateTransferGlobal.setScanTotal(totals.scannedQuantity);
+        ValidateTransferGlobal.setDiffTotal(totals.difference);
+        return totals;
+    }
 
-        String scan = tv_grn_transfer_scan_total.getText().toString();
-        String Total = tv_grn_transfer_trf_total.getText().toString();
-        if(!scan.equals(Total)){
+    void grnSave() {
+        listGrnTransferScanAll = objGrnTransferControl.loadTransferScan(
+                et_grn_transfer_transfer_number.getText().toString());
+        objMyGrnTransferScanItemAllAdapter = new MyGrnTransferScanItemAllAdapter(listGrnTransferScanAll);
+        lv_grn_transfer_det.setAdapter(objMyGrnTransferScanItemAllAdapter);
+        ValidateTransferTotals totals = updateTransferTotals();
+        if (listGrnTransferScanAll.isEmpty()) {
+            okMessage("NOT SAVE", "Unable to load transfer items. Please scan the transfer again.");
+            return;
+        }
+        if (!totals.allItemsMatched) {
             okMessage("NOT SAVE","Quantity Mismatching");
         }
         else{
@@ -578,8 +573,8 @@ public class ValidateTransferFragment extends Fragment {
             return false;
         }else{
             lv_grn_transfer_det.setAdapter(objMyGrnTransferScanItemAllAdapter);
-            int tft = objGrnTransferControl.TrfTotalCount(trfNo);
-            tv_grn_transfer_trf_total.setText(String.valueOf(tft));
+            updateTransferTotals();
+
         }
 
 
@@ -1057,22 +1052,11 @@ public class ValidateTransferFragment extends Fragment {
             TextView tv_grn_transfer_ticket_diffqty = (TextView) myView.findViewById(R.id.tv_grn_transfer_ticket_diffqty);
             tv_grn_transfer_ticket_diffqty.setText(String.valueOf(s.diffQty));
 
-            if (s.diffQty != 0) {
-                //tv_grn_transfer_ticket_diffqty.setTextColor(Color.WHITE);
-                tv_grn_transfer_ticket_itemcode.setTextColor(Color.RED);
-                tv_grn_transfer_ticket_scanqty.setTextColor(Color.RED);
-                tv_grn_transfer_ticket_trfqty.setTextColor(Color.RED);
-                tv_grn_transfer_ticket_diffqty.setTextColor(Color.RED);
-                //tv_grn_transfer_ticket_diffqty.setBackgroundColor(Color.RED);
-            }
-            else if (s.diffQty == 0 && s.trfQty == s.scanQty) {
-                //tv_grn_transfer_ticket_diffqty.setTextColor(Color.WHITE);
-                tv_grn_transfer_ticket_itemcode.setTextColor(Color.GREEN);
-                tv_grn_transfer_ticket_scanqty.setTextColor(Color.GREEN);
-                tv_grn_transfer_ticket_trfqty.setTextColor(Color.GREEN);
-                tv_grn_transfer_ticket_diffqty.setTextColor(Color.GREEN);
-                //tv_grn_transfer_ticket_diffqty.setBackgroundColor(Color.RED);
-            }
+            int quantityColor = s.trfQty == s.scanQty ? Color.GREEN : Color.RED;
+            tv_grn_transfer_ticket_itemcode.setTextColor(quantityColor);
+            tv_grn_transfer_ticket_scanqty.setTextColor(quantityColor);
+            tv_grn_transfer_ticket_trfqty.setTextColor(quantityColor);
+            tv_grn_transfer_ticket_diffqty.setTextColor(quantityColor);
             return myView;
         }
     }
