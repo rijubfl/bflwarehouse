@@ -463,13 +463,18 @@ public class UsaBoxBuildingControl {
 
     public boolean saveBox(String palletType, String groupCode, String catCode, String remarks, String taskType, String doneBy, String fSize, String gender, String toteID, String buildTyp, String euro) {
         try {
-            String boxPType = "";
+            String boxPType = "",zones="0";
             if (!dbConnection.getServerDateTime(objGlobal.getConnection())) return false;
             b_Result = getBoxNumber(buildTyp);
             if (!b_Result) return false;
             if (euro.equals("Y")) {
                 b_Result = getPalletNumber(buildTyp);
                 if (!b_Result) return false;
+            }
+            rs = dbConnection.getResultSet("select b.ZoneCode,count(distinct b.Division) from bfldata.dbo.tmpScanItemsBox a,BFLDATA.dbo.ZONE_CAPACITY b where " +
+                    "a.DeviceId='" + objGlobal.getDeviceName() + "' and a.Division=b.Division group by b.ZoneCode having count(distinct b.Division)=1", objGlobal.getConnection());
+            if (rs.next()) {
+                zones = rs.getString("ZoneCode");
             }
             objGlobal.getConnection().setAutoCommit(false);
             if (buildTyp.equals("TCM")) {
@@ -531,9 +536,9 @@ public class UsaBoxBuildingControl {
                 }
                 boxPType = "UB";
                 if (!dbConnection.insertUpdate("insert into usa.dbo.UPCBoxHead (BoxNo,TrnDate,Time1,NewPallet,PreparedBy,Remarks,Userid,PalletType,Closed,GroupCode,OldBoxNo,Prepared1,Prepared2," +
-                        "WHouse,FWType,FPreparedBy,FPalletType,ISize,Gender,ToteID) values ('" + objUsaBoxBuildingGlobal.getBoxNo() + "','" + objGlobal.getServerDate() + "','" + objGlobal.getServerTime() + "','','" + objGlobal.getUserName() + "'," +
+                        "WHouse,FWType,FPreparedBy,FPalletType,ISize,Gender,ToteID,zones) values ('" + objUsaBoxBuildingGlobal.getBoxNo() + "','" + objGlobal.getServerDate() + "','" + objGlobal.getServerTime() + "','','" + objGlobal.getUserName() + "'," +
                         "'" + remarks + "','" + objGlobal.getUserId() + "','" + palletType + "','N','" + groupCode + "','" + catCode + "','" + objGlobal.getUserId() + "','" + objGlobal.getUserId() + "','" + objGlobal.getWarehouse() + "'," +
-                        "'" + taskType + "','" + doneBy + "','" + palletType + "','" + fSize + "','" + gender + "','" + toteID + "')", objGlobal.getConnection())) {
+                        "'" + taskType + "','" + doneBy + "','" + palletType + "','" + fSize + "','" + gender + "','" + toteID + "','" + zones + "')", objGlobal.getConnection())) {
                     objGlobal.getConnection().rollback();
                     return false;
                 }
