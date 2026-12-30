@@ -45,6 +45,7 @@ public class PalletStatusFragment extends Fragment {
     private TextView tv_pallet_status_last_building_category;
     private TextView tv_pallet_status_last_palletno;
     private TextView tv_pallet_status_last_pallet_boxno;
+    private TextView tv_pallet_status_week;
     private TextView tv_pallet_status_last_pallet_toteid;
     private TextView tv_pallet_status_last_pallet_pallettype;
     private TextView tv_pallet_status_last_pallet_orapono;
@@ -79,6 +80,7 @@ public class PalletStatusFragment extends Fragment {
         tv_pallet_status_result = (TextView) view.findViewById(R.id.tv_pallet_status_result);
         tv_pallet_status_last_palletno = (TextView) view.findViewById(R.id.tv_pallet_status_last_palletno);
         tv_pallet_status_last_pallet_boxno = (TextView) view.findViewById(R.id.tv_pallet_status_last_pallet_boxno);
+        tv_pallet_status_week = (TextView) view.findViewById(R.id.tv_pallet_status_week);
         tv_pallet_status_last_pallet_toteid = (TextView) view.findViewById(R.id.tv_pallet_status_last_pallet_toteid);
         tv_pallet_status_last_pallet_pallettype = (TextView) view.findViewById(R.id.tv_pallet_status_last_pallet_pallettype);
         tv_pallet_status_last_pallet_orapono = (TextView) view.findViewById(R.id.tv_pallet_status_last_pallet_orapono);
@@ -101,9 +103,6 @@ public class PalletStatusFragment extends Fragment {
                 return objGlobal.getHideKeyPad();
             }
         });
-
-
-
 
         et_pallet_status_palletno.setOnKeyListener(new View.OnKeyListener() {
             @Override
@@ -205,6 +204,7 @@ public class PalletStatusFragment extends Fragment {
                 tv_pallet_status_result.setText("");
                 tv_pallet_status_message.setText("");
                 tv_pallet_status_last_pallet_boxno.setText("");
+                tv_pallet_status_week.setText("");
                 tv_pallet_status_last_pallet_toteid.setText("");
                 tv_pallet_status_last_palletno.setText("");
                 tv_pallet_status_last_pallet_pallettype.setText("");
@@ -230,6 +230,7 @@ public class PalletStatusFragment extends Fragment {
             } else {
                 tv_pallet_status_result.setText(objPalletStatusGlobal.getStatus());
                 tv_pallet_status_last_pallet_boxno.setText(objPalletStatusGlobal.getBoxno());
+                tv_pallet_status_week.setText(objPalletStatusGlobal.getWeeks());
                 tv_pallet_status_last_pallet_toteid.setText(objPalletStatusGlobal.getToteid());
                 tv_pallet_status_last_palletno.setText(objPalletStatusGlobal.getPalletno());
                 tv_pallet_status_last_pallet_pallettype.setText(objPalletStatusGlobal.getPltType());

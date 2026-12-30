@@ -13,6 +13,7 @@ public class PalletStatusGlobal {
     private static String golden;
     private static String lpmDate;
     private static String oraPoNo;
+    private static String weeks;
 
     public static void setPltType(String pltType) {
         PalletStatusGlobal.pltType = pltType;
@@ -24,6 +25,14 @@ public class PalletStatusGlobal {
 
     public static void setBoxno(String boxno) {
         PalletStatusGlobal.boxno = boxno;
+    }
+
+    public static String getWeeks() {
+        return weeks;
+    }
+
+    public static void setWeeks(String weeks) {
+        PalletStatusGlobal.weeks = weeks;
     }
 
     public static String getToteid() {
