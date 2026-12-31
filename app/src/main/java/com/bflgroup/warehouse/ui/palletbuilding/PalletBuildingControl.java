@@ -103,7 +103,7 @@ public class PalletBuildingControl {
             rs = dbConnection.getResultSet("select Location from racks..BinRack where boxno = '" + box + "'", objGlobal.getConnection());
             if (rs.next()) {
                 String location = rs.getString("Location");
-                objGlobal.setErrorMessage("The box is located in " + location + ". Please rack it out.");
+                objGlobal.setErrorMessage("Box " + box + " is located in " + location + ". Please rack it out.");
                 return false;
             }
 //                NH	NO
