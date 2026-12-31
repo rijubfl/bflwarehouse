@@ -43,50 +43,33 @@ public class BinStorageWavePickControl {
         List<String> arr;
         arr = new ArrayList<String>();
         try {
-            /*if (!dbConnection.insertUpdate("create table #zones(zoneid varchar(25))", objGlobal.getConnection())) {
-                return null;
-            }
-            if (!dbConnection.insertUpdate("insert into #zones select distinct d.Zones from tempdata.dbo.SIMProdReadyPalletsList a,usa.dbo.UPCBoxHead b,racks.dbo.BinRack c,racks.dbo.BinRackMaster d " +
-                    "where a.BoxNo=b.BoxNo and b.Closed='N' and b.ToteID=c.ToteId and c.Location=d.Barcode and c.Location not in(select rack from racks.dbo.SkipWavePick where fix='N') ", objGlobal.getConnection())) {
-                return null;
-            }
-            if (!dbConnection.insertUpdate("insert into #zones select distinct d.Zones from tempdata.dbo.SIMProdReadyPalletsList a,BFLDATA.dbo.TcmboxesHeader b,racks.dbo.BinRack c,racks.dbo.BinRackMaster d " +
-                    "where a.BoxNo=b.BoxNo and b.TotId=c.ToteId and c.Location=d.Barcode and c.Location not in(select rack from racks.dbo.SkipWavePick where fix='N') ", objGlobal.getConnection())) {
-                return null;
-            }
-            if (!dbConnection.insertUpdate("insert into #zones select distinct d.Zones from tempdata.dbo.SIMProdReadyPalletsList a," + objGlobal.getCountryDbName() + ".dbo.TransferHeader b,racks.dbo.BinRack c," +
-                    "racks.dbo.BinRackMaster d where a.BoxNo=b.TrfNo and b.StoreIssue=c.ToteId and c.Location=d.Barcode and c.Location not in(select rack from racks.dbo.SkipWavePick where fix='N')", objGlobal.getConnection())) {
-                return null;
-            }
-            rs = dbConnection.getResultSet("select distinct zoneid from #zones order by zoneid", objGlobal.getConnection());
-            while (rs.next()) {
-                arr.add(rs.getString("zoneid").toString());
-            }
-            if (!dbConnection.insertUpdate("drop table #zones", objGlobal.getConnection())) {
-                return null;
-            }*/
-
-            //01/11/2024
             String query = "";
+            int currentWeeks=0,year=0;
+            rs = dbConnection.getResultSet("select years=year(getdate()),weeks=DATEDIFF(WEEK, DATEADD(YEAR, DATEDIFF(YEAR, 0, GETDATE()), 0), GETDATE())", objGlobal.getConnection());
+            if (rs.next()) {
+                currentWeeks = rs.getInt("weeks");
+                year = rs.getInt("years");
+            }
             if (objGlobal.getWorkLocation().equals("UAE")) {
-                query = "select distinct Zones from RACKS.dbo.BinRackMaster where Text in(select distinct Rack from tempdata.dbo.SIMProdReadyPalletsList where Rack<>'') and ISNULL(Zones,'')<>''";
+                query = "select distinct Zones from RACKS.dbo.BinRackMaster where Text in(select distinct Rack from tempdata.dbo.SIMProdReadyPalletsList where Rack<>'' and Year1=" + year + " and wk<=" + currentWeeks + ") and ISNULL(Zones,'')<>''";
             } else {
                 if (type.equals("SKIPPED BOXES")) {
                     if (objGlobal.getWorkLocation().equals("KSA")) {
-                        query = "select distinct Zones from RACKS.dbo.BinRackMaster where Barcode in ( select distinct Rack from tempdata.dbo.SIMProdReadyPalletsList where Rack<>'' and BoxNo in ( select ToteId=BoxNo from racks.dbo.SkipWavePick where Fix='N' AND CAST(trndate AS DATE) = CAST(GETDATE() AS DATE))) and ISNULL(Zones,'')<>''";
+                        query = "select distinct Zones from RACKS.dbo.BinRackMaster where Barcode in ( select distinct Rack from tempdata.dbo.SIMProdReadyPalletsList where Rack<>'' " +
+                                "and Year1=" + year + " and wk<=" + currentWeeks + " and BoxNo in ( select ToteId=BoxNo from racks.dbo.SkipWavePick where Fix='N' AND CAST(trndate AS DATE) = CAST(GETDATE() AS DATE))) and ISNULL(Zones,'')<>''";
                     } else {
                         query = "select distinct Zones from RACKS.dbo.BinRackMaster where Barcode in(select distinct Rack from " +
-                                "tempdata.dbo.SIMProdReadyPalletsList where Rack<>'' and BoxNo not in(select ToteId from racks.dbo.SkipWavePick where Fix='N' union all " +
+                                "tempdata.dbo.SIMProdReadyPalletsList where Rack<>'' and Year1=" + year + " and wk<=" + currentWeeks + " and BoxNo not in(select ToteId from racks.dbo.SkipWavePick where Fix='N' union all " +
                                 "select ToteId=BoxNo from racks.dbo.SkipWavePick where Fix='N')) and ISNULL(Zones,'')<>''";
                     }
                 } else if (type.equals("OVERRIDE BOXES")) {
                     query = "SELECT DISTINCT ZONES FROM RACKS..BinRackMaster WHERE BARCODE IN " +
-                            "(SELECT LOCATION FROM RACKS.dbo.BinRack WHERE BOXNO IN (SELECT BOXNO FROM usa..OverrideMaxQtyHeader a WHERE a.EntryDate >= CAST(DATEADD(DAY, -1, GETDATE()) AS DATE) " +
+                            "(SELECT LOCATION FROM RACKS.dbo.BinRack WHERE BOXNO IN (SELECT BOXNO FROM usa.dbo.OverrideMaxQtyHeader a WHERE a.EntryDate >= CAST(DATEADD(DAY, -1, GETDATE()) AS DATE) " +
                             "AND NOT EXISTS (SELECT 1 FROM bfldata.dbo.CloseR1pallet b WHERE b.PalletNo = a.BoxNo)))";
                 } else {
                     query = "SELECT DISTINCT b.Zones FROM RACKS.dbo.BinRackMaster b with (nolock) WHERE b.Zones IS NOT NULL AND b.Zones <> '' AND EXISTS (SELECT 1 FROM " +
-                            "tempdata.dbo.SIMProdReadyPalletsList p with (nolock) WHERE p.Rack <> '' AND p.Rack = b.Barcode AND NOT EXISTS (SELECT 1 FROM RACKS.dbo.SkipWavePick s with (nolock) " +
-                            "WHERE s.Fix = 'N' AND (s.ToteId = p.BoxNo OR s.BoxNo = p.BoxNo)))";
+                            "tempdata.dbo.SIMProdReadyPalletsList p with (nolock) WHERE p.Rack <> '' and p.Year1=" + year + " and p.wk<=" + currentWeeks + " AND p.Rack = b.Barcode AND NOT EXISTS " +
+                            "(SELECT 1 FROM RACKS.dbo.SkipWavePick s with (nolock) WHERE s.Fix = 'N' AND (s.ToteId = p.BoxNo OR s.BoxNo = p.BoxNo)))";
                 }
             }
             rs = dbConnection.getResultSet(query, objGlobal.getConnection());
@@ -106,6 +89,7 @@ public class BinStorageWavePickControl {
         try {
             listBinStorageWavePickTicket.clear();
             String validTy = "";
+            int currentWeeks=0,year=0;
             if (!pickType.equals("ALL")) {
                 validTy = "and CheckingType='" + pickType + "' ";
             }
@@ -115,6 +99,11 @@ public class BinStorageWavePickControl {
             if (!dbConnection.insertUpdate("create table #simBoxPick(ToteId varchar(20),BoxNo varchar(20),BoxPerc varchar(20),Location varchar(20),Text varchar(20),Color varchar(20),PickOrder varchar(20)," +
                     "Zones varchar(20),DoubleDeep int,CheckingType varchar(20),Vertical varchar(5),Horizontal varchar(5),iDepartment varchar(150))", objGlobal.getConnection())) {
                 return null;
+            }
+            rs = dbConnection.getResultSet("select weeks=DATEDIFF(WEEK, DATEADD(YEAR, DATEDIFF(YEAR, 0, GETDATE()), 0), GETDATE());", objGlobal.getConnection());
+            if (rs.next()) {
+                currentWeeks = rs.getInt("weeks");
+                year = rs.getInt("years");
             }
             if (pickType.equals("ALL WINTER")) {
                 if (!dbConnection.insertUpdate("insert into #simBoxPick(BoxNo,BoxPerc,CheckingType,iDepartment) select distinct BoxNo,BoxPerc=0,CheckingType='ALL WINTER',iDepartment='' from racks.dbo.BinRack where " +
@@ -138,7 +127,7 @@ public class BinStorageWavePickControl {
                     }
                 } else {
                     if (!dbConnection.insertUpdate("insert into #simBoxPick(BoxNo,BoxPerc,CheckingType,iDepartment) select distinct BoxNo,BoxPerc=CONVERT(DECIMAL(10,2),BoxPerc),CheckingType,iDepartment from " +
-                            "tempdata.dbo.SIMProdReadyPalletsList ", objGlobal.getConnection())) {
+                            "tempdata.dbo.SIMProdReadyPalletsList where Year1=" + year + " and wk<=" + currentWeeks, objGlobal.getConnection())) {
                         return null;
                     }
                 }

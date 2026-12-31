@@ -41,7 +41,8 @@ public class PalletStatusControl {
     }
 
     boolean getPalletStatus(String scan, String warehouse) {
-        String fPltType = "", pltType = "", boxno = "", toteid = "", palletno = "", status = "", buildCategory = "", type = "", checkingType = "", golden = "N",lpmDate="",oraPoNo="";
+        String fPltType = "", pltType = "", boxno = "", toteid = "", palletno = "", status = "", buildCategory = "", type = "", checkingType = "", golden = "N", lpmDate = "", oraPoNo = "", strWeeks = "";
+        int currentWeeks = 0, weeks = 0,year=0;
         boolean found = false;
         if (!checkConnection()) {
             return false;
@@ -55,16 +56,21 @@ public class PalletStatusControl {
                 objGlobal.setErrorMessage("getPalletStatus:Datetime Error");
                 return false;
             }
+            rs = dbConnection.getResultSet("select years=year(getdate()),weeks=DATEDIFF(WEEK, DATEADD(YEAR, DATEDIFF(YEAR, 0, GETDATE()), 0), GETDATE())", objGlobal.getConnection());
+            if (rs.next()) {
+                currentWeeks = rs.getInt("weeks");
+                year = rs.getInt("years");
+            }
             rs = dbConnection.getResultSet("select top 1 *,lpm=convert(varchar,LpmDate,103) from bfldata.dbo.PalletStatus where warehouse='" + warehouse + "' and (palletno='" + scan + "' or boxno='" + scan + "' or ToteId='" + scan + "')", objGlobal.getConnection());
             if (rs.next()) {
                 boxno = rs.getString("boxno");
                 toteid = rs.getString("toteid");
                 palletno = rs.getString("palletno");
                 pltType = rs.getString("PalletType");
-                    fPltType = rs.getString("PalletType");
-                status =  rs.getString("Status");
-                lpmDate=rs.getString("lpm");
-                oraPoNo=rs.getString("OraPono");
+                fPltType = rs.getString("PalletType");
+                status = rs.getString("Status");
+                lpmDate = rs.getString("lpm");
+                oraPoNo = rs.getString("OraPono");
                 type = "UBOX";
                 found = true;
             }
@@ -77,8 +83,8 @@ public class PalletStatusControl {
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
                     fPltType = rs.getString("FPalletType");
-                    lpmDate= rs.getString("LPMDt");
-                    oraPoNo= rs.getString("OraPoNo");
+                    lpmDate = rs.getString("LPMDt");
+                    oraPoNo = rs.getString("OraPoNo");
                     type = "UBOX";
                     found = true;
                 }
@@ -92,8 +98,8 @@ public class PalletStatusControl {
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
                     fPltType = rs.getString("FPalletType");
-                    lpmDate= rs.getString("LPMDt");
-                    oraPoNo= rs.getString("OraPoNo");
+                    lpmDate = rs.getString("LPMDt");
+                    oraPoNo = rs.getString("OraPoNo");
                     type = "UBOX";
                     found = true;
                 }
@@ -133,8 +139,8 @@ public class PalletStatusControl {
                     palletno = rs.getString("palletno");
                     pltType = rs.getString("PalletType");
                     fPltType = rs.getString("FPalletType");
-                    lpmDate= rs.getString("LPMDt");
-                    oraPoNo= rs.getString("OraPoNo");
+                    lpmDate = rs.getString("LPMDt");
+                    oraPoNo = rs.getString("OraPoNo");
                     type = "UPLT";
                     found = true;
                 }
@@ -185,14 +191,13 @@ public class PalletStatusControl {
             }
             rs = dbConnection.getResultSet("select distinct BuildingCategory from #showcategory", objGlobal.getConnection());
             while (rs.next()) {
-                if (rs.getString("BuildingCategory")!= null){
+                if (rs.getString("BuildingCategory") != null) {
                     if (buildCategory.isEmpty()) {
                         buildCategory = rs.getString("BuildingCategory");
                     } else {
                         buildCategory = buildCategory + " | " + rs.getString("BuildingCategory");
                     }
                 }
-
             }
             rs = dbConnection.getResultSet("select * from #showcategory where upper(department) like '%LFL%' or upper(department) like '%HIGH%'", objGlobal.getConnection());
             if (rs.next()) {
@@ -202,16 +207,21 @@ public class PalletStatusControl {
             rs = dbConnection.getResultSet("select * from bfldata.dbo.PalletType where PalletType='" + pltType + "' and DirectProduction='Y'", objGlobal.getConnection());
             if (rs.next()) status = "PRODUCTION - D";
 
-            if(status.isEmpty()) {
-                rs = dbConnection.getResultSet("select * from tempdata.dbo.SIMProdReadyPalletsList where (boxno='" + boxno + "')", objGlobal.getConnection());
+            if (status.isEmpty()) {
+                rs = dbConnection.getResultSet("select * from tempdata.dbo.SIMProdReadyPalletsList where year1=" + year + " and boxno='" + boxno + "'", objGlobal.getConnection());
                 if (rs.next()) {
-                    status = "PRODUCTION - S";
+                    weeks = rs.getInt("Wk");
+                    if (weeks > currentWeeks) {
+                        status = "FUTURE WEEKS";
+                    } else {
+                        status = "PRODUCTION - S";
+                    }
                     checkingType = rs.getString("checkingType");
                 }
             }
-            if(status.isEmpty()) {
+            if (status.isEmpty()) {
                 rs = dbConnection.getResultSet("select * from usa.dbo.OverrideMaxQtyHeader where boxno='" + boxno + "' and DATEDIFF(DAY, GETDATE(), EntryDate) BETWEEN -2 AND 0 ", objGlobal.getConnection());
-                if (rs.next())  status = "BOX PICKING";
+                if (rs.next()) status = "BOX PICKING";
             }
 
             if (status.equals("")) status = "RACK ";
@@ -225,8 +235,9 @@ public class PalletStatusControl {
                 }
                 rs = dbConnection.getResultSet("select * from TEMPDATA.dbo.DelSIMProdReadyPalletsList where ProdDate>=cast(getdate()-1 as date) and (BoxNo='" + boxno + "')", objGlobal.getConnection());
                 if (rs.next()) {
-                    if (!dbConnection.insertUpdate("insert into TEMPDATA.dbo.SIMProdReadyPalletsList select " + processNo + ",'" + prodDate + "',PalletNo,BoxNo,PalletType,iDepartment,0,0,0,0,0,0,PLTItemType," +
-                            "CheckingType,Warehouse,Rack,convert(varchar,getdate(),103),convert(varchar,getdate(),8),Active from TEMPDATA.dbo.DelSIMProdReadyPalletsList where " +
+                    if (!dbConnection.insertUpdate("insert into TEMPDATA.dbo.SIMProdReadyPalletsList(ProcessNo,ProdDate,PalletNo,BoxNo,PalletType,iDepartment,BoxQty,CheckedQty,RejectedQty,BoxPerc,PLTQty," +
+                            "PLTPerc,PLTItemType,CheckingType,Warehouse,Rack,TrnDate,TrnTIme,Active,Wk,Year1) select " + processNo + ",'" + prodDate + "',PalletNo,BoxNo,PalletType,iDepartment,0,0,0,0,0,0,PLTItemType," +
+                            "CheckingType,Warehouse,Rack,convert(varchar,getdate(),103),convert(varchar,getdate(),8),Active," + currentWeeks + "," + year + " from TEMPDATA.dbo.DelSIMProdReadyPalletsList where " +
                             "ProdDate>=cast(getdate()-1 as date) and (BoxNo='" + boxno + "')", objGlobal.getConnection())) {
                         return false;
                     }
@@ -257,6 +268,8 @@ public class PalletStatusControl {
             if (lpmDate == null) lpmDate = "";
             objPalletStatusGlobal.setLpmDate(lpmDate);
             objPalletStatusGlobal.setOraPoNo(oraPoNo);
+            objPalletStatusGlobal.setWeeks("");
+            if (weeks != 0) objPalletStatusGlobal.setWeeks("Weeks : " + weeks);
             if (lpmDate.isEmpty()) {
                 lpmDate = "NULL";
             } else {
